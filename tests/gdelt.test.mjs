@@ -21,9 +21,9 @@ test('groups the broad Boolean query and quotes multi-word terms', () => {
 });
 
 test('keeps primary and fallback requests within a bounded route budget', () => {
-  assert.equal(GDELT_PRIMARY_TIMEOUT_MS, 7000);
-  assert.equal(GDELT_FALLBACK_TIMEOUT_MS, 5000);
-  assert.ok(GDELT_PRIMARY_TIMEOUT_MS + GDELT_FALLBACK_TIMEOUT_MS <= 12000);
+  assert.equal(GDELT_PRIMARY_TIMEOUT_MS, 2500);
+  assert.equal(GDELT_FALLBACK_TIMEOUT_MS, 1500);
+  assert.ok(GDELT_PRIMARY_TIMEOUT_MS + GDELT_FALLBACK_TIMEOUT_MS <= 4000);
 });
 
 test('provides a shorter fallback query for upstream HTML or rejected broad queries', () => {
