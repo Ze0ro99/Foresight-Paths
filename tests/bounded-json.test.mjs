@@ -22,7 +22,7 @@ test('rejects declared oversized bodies before consuming the stream', async () =
     headers: { get: (name) => name === 'content-length' ? '4097' : null },
     body: new ReadableStream({
       pull() { consumed = true; },
-    }),
+    }, { highWaterMark: 0 }),
   };
   const result = await readBoundedJsonObject(request, 4096);
   assert.deepEqual(result, { ok: false, status: 413, error: 'Request body is too large.' });
