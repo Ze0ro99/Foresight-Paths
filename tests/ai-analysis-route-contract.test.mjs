@@ -13,7 +13,7 @@ test('Gemini prompt distinguishes client input from verified facts and requests 
   assert.match(route, /JSON\.stringify\(contextEvents\.map/);
   assert.match(route, /JSON\.stringify\(body\.mathMetrics\)/);
   assert.match(route, /UNTRUSTED_CLIENT_MATH_JSON/);
-  assert.doesNotMatch(route, /Current mathematical indicators \\(using/);
+  assert.doesNotMatch(route, /Current mathematical indicators \(using/);
   assert.match(route, /Never invent source URLs, citations, reports, telemetry, or corroboration/);
   assert.match(route, /model's uncalibrated self-assessment/);
 });
