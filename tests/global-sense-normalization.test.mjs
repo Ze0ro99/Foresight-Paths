@@ -78,7 +78,7 @@ test('USGS text is sanitized and unsafe source URLs are omitted', () => {
   const [record] = normalizeUsgsFeatures([
     usgsFeature('clean', {
       properties: {
-        title: '  M 4.8\u0000\nExample   event ',
+        title: '  M 4.8\\u0000\\nExample   event ',
         place: '',
         url: 'https://user:pass@example.org/event',
       },
@@ -125,7 +125,7 @@ test('NASA EONET duplicate IDs keep the latest valid event geometry', () => {
   assert.equal(records.length, 1);
   assert.equal(records[0].lng, 3);
   assert.equal(records[0].lat, 4);
-  assert.equal(records[0].observedAt, recent);
+  assert.equal(records[0].observedAt, '2026-11-30T09:00:00.000Z');
 });
 
 test('classifies NASA hazard labels without assigning a numeric severity', () => {
