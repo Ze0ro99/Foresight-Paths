@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readBoundedJsonObject } from '@/lib/bounded-json.mjs';
 
 const MCP_TOOLS = [
   {
@@ -44,17 +45,21 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  let body: {
-    jsonrpc?: string;
-    id?: string | number;
-    method?: string;
+  const parsedBody = await readBoundedJsonObject(req, 4096);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
+  }
+  const body = parsedBody.value as {
+    jsonrpc?: unknown;
+    id?: string | number | null;
+    method?: unknown;
   };
-
-  try {
-    body = await req.json();
-  } catch {
+  const validId = body.id === undefined || body.id === null ||
+    typeof body.id === 'string' ||
+    (typeof body.id === 'number' && Number.isFinite(body.id));
+  if (body.jsonrpc !== '2.0' || typeof body.method !== 'string' || !validId) {
     return NextResponse.json(
-      { error: 'Invalid JSON-RPC payload for /api/x402/mcp' },
+      { error: 'A valid JSON-RPC 2.0 request is required.' },
       { status: 400 }
     );
   }

@@ -3,6 +3,7 @@ import { getPiGatewayReadiness } from '@/lib/pi-readiness.mjs';
 import { getSupabaseServerHeaders, getSupabaseServerKeyKind } from '@/lib/supabase-server-headers.mjs';
 import { openPiAppStudioSession, PI_APP_SESSION_COOKIE } from '@/lib/pi-appstudio-session.mjs';
 import { AUTHORITATIVE_PLAN_PRICES_PI, getRecoverableTestnetPayment } from '@/lib/pi-payment.mjs';
+import { readBoundedJsonObject } from '@/lib/bounded-json.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -319,18 +320,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Same-origin Pi session required.' }, { status: 403 });
   }
 
-  let body: {
+  const parsedBody = await readBoundedJsonObject(req, 4096);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ error: parsedBody.error }, { status: parsedBody.status });
+  }
+  const body = parsedBody.value as {
     action?: 'auth_me' | 'payment_approve' | 'payment_complete' | 'payment_recover_incomplete' | 'rewarded_ad_verify';
     planId?: string;
     paymentId?: string;
     txid?: string;
   };
-
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
-  }
 
   const action = body.action ?? 'auth_me';
   const user = getAuthenticatedPiUser(req);
