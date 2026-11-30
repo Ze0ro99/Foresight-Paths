@@ -3,21 +3,9 @@ import { getGeminiModel } from '@/lib/gemini-config.mjs';
 import { buildAiAnalysisQuality } from '@/lib/ai-analysis-quality.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  getPlatformCopy,
-  getReliabilityCopy,
-  getSectorCopy,
-  getThreatCopy,
-  getTrackCopy,
-} from '@/lib/i18n';
-import {
   AppLocale,
   LiveEvent,
   MathTrajectoryMetrics,
-  PlatformLayerId,
-  ResearchTrack,
-  ReliabilityGrade,
-  SectorType,
-  ThreatMechanismId,
 } from '@/lib/types';
 
 const LOCALE_LANGUAGE_LABEL: Record<AppLocale, string> = {
