@@ -53,3 +53,55 @@ test('does not count a generic Content-Security-Policy as frame protection',asyn
  const report=await inspectPublicUrl('https://example.com',{lookup:publicLookup,request:async()=>htmlResponse({headers:{'content-security-policy':"default-src 'self'",'x-frame-options':undefined}})});
  assert.equal(report.securityHeaders.contentSecurityPolicy,true);assert.equal(report.securityHeaders.frameProtection,false);
 });
+
+test('rejects an empty DNS answer without issuing an outbound request',async()=>{
+ let requests=0;
+ await assert.rejects(inspectPublicUrl('https://example.com',{lookup:async()=>[],request:async()=>{requests++;return htmlResponse();}}),(error)=>error instanceof UrlInspectionError&&error.code==='DNS_NO_ADDRESS');
+ assert.equal(requests,0);
+});
+
+test('pins the second redirect hop to its own independently validated public DNS answer',async()=>{
+ const lookups=[];let requests=0;
+ const report=await inspectPublicUrl('https://example.com/start',{
+  lookup:async(host)=>{lookups.push(host);return [{address:host==='other.example.org'?'1.1.1.1':'93.184.216.34',family:4}];},
+  request:async({url,addresses})=>{
+   requests++;
+   if(url.hostname==='example.com'){assert.equal(addresses[0].address,'93.184.216.34');return {statusCode:302,headers:{location:'https://other.example.org/final'},body:''};}
+   assert.equal(addresses[0].address,'1.1.1.1');return htmlResponse();
+  },
+ });
+ assert.deepEqual(lookups,['example.com','other.example.org']);
+ assert.equal(requests,2);
+ assert.equal(report.finalUrl,'https://other.example.org/final');
+});
+
+test('rejects unsupported redirect schemes before making a second request',async()=>{
+ let requests=0;
+ await assert.rejects(inspectPublicUrl('https://example.com/start',{
+  lookup:publicLookup,
+  request:async()=>{requests++;return {statusCode:302,headers:{location:'file:///etc/passwd'},body:''};},
+ }),(error)=>error instanceof UrlInspectionError&&error.code==='UNSUPPORTED_PROTOCOL');
+ assert.equal(requests,1);
+});
+
+test('bounds a stalled target request and returns no upstream body or secret query in diagnostics',async()=>{
+ await assert.rejects(inspectPublicUrl('https://example.com/path?access_token=not-for-logs',{
+  lookup:publicLookup,
+  timeoutMs:10,
+  totalTimeoutMs:50,
+  request:()=>new Promise(()=>{}),
+ }),(error)=>error instanceof UrlInspectionError&&error.code==='REQUEST_TIMEOUT');
+});
+
+test('reports an HTTP failure without including remote HTML or sensitive query data',async()=>{
+ const report=await inspectPublicUrl('https://example.com/private?token=hidden',{
+  lookup:publicLookup,
+  request:async()=>htmlResponse({statusCode:429,body:'upstream private response body'}),
+ });
+ const serialized=JSON.stringify(report);
+ assert.equal(report.status,'http_error');
+ assert.equal(report.httpStatus,429);
+ assert.equal('body' in report,false);
+ assert.equal(serialized.includes('upstream private response body'),false);
+ assert.equal(serialized.includes('token=hidden'),false);
+});
