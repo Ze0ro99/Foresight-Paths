@@ -69,6 +69,26 @@ export type QKeyDomainId =
 
 export type AppLocale = 'ar' | 'en' | 'fr' | 'id' | 'vi';
 
+export interface AIAnalysisQuality {
+  model: string;
+  generatedAtUtc: string;
+  inputEvidenceStatus:
+    | 'client_supplied_not_independently_verified'
+    | 'client_context_not_independently_verified';
+  sourceMetadata: {
+    name: string | null;
+    timestamp: string | null;
+    verification: 'not_independently_verified';
+  } | null;
+  citationStatus: 'no_independent_citations_returned';
+  citations: string[];
+  modelSelfAssessmentLevel: 'low' | 'moderate' | 'high';
+  confidenceMethod: 'model_self_assessment_not_calibrated';
+  confidenceRationale: string;
+  inferences: string[];
+  uncertainties: string[];
+}
+
 export interface LiveEvent {
   id: string;
   sequence: number;
@@ -97,6 +117,7 @@ export interface LiveEvent {
   redTeamCounter: string;
   filmScene?: FilmSceneBeat;
   aiAnalyzed?: boolean;
+  aiAnalysisQuality?: AIAnalysisQuality;
 }
 
 export interface TrajectoryNode {
