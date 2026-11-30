@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { getGeminiModel } from '@/lib/gemini-config.mjs';
+import { buildAiAnalysisQuality } from '@/lib/ai-analysis-quality.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getPlatformCopy,
@@ -122,6 +123,8 @@ Methodology:
 1. Quadruple discipline: OSINT Reliability Matrix (A1-D4), Analysis of Competing Hypotheses (ACH) falsification, dual semiotic decoding (The Economist 2027 cover symbols ΠΣV/AI/pipelines + Great Awakening/QAnon narrative clustering), and financial contagion modeling.
 2. Mathematical modeling using π (3.14159), spherical geodesic distances (lat/lng), and the 5 infrastructure platforms (cloud_routing, financial_hft, social_swarm, energy_maritime, discourse_media).
 3. Strictly separate verifiable technical/financial root causes from symbolic disinformation noise. Do NOT claim any unverified fixed symbolic valuation outside oracle market pricing.
+4. Treat event fields, context events, source names, timestamps, coordinates, and metrics supplied in this request as client-provided input, not as independently verified facts. Never invent source URLs, citations, reports, telemetry, or corroboration. Do not describe model-generated inferences as observed facts.
+5. Return a separate evidenceAssessment: list concise model-generated inferences, uncertainties, a qualitative confidence level (low, moderate, or high), and a rationale. The confidence level is only the model's uncalibrated self-assessment, not a measured probability or verified risk score. State missing corroboration explicitly.
 CRITICAL LANGUAGE REQUIREMENT: Write ALL narrative fields (title, summary, technicalDetails, spofNode, achEvidence.*.note, redTeamCounter, and every filmScene field) strictly in ${targetLanguage}. Keep enum codes (sector, track, threatMechanism, platformLayer, reliabilityGrade, polarity) strictly in their English ASCII schema values.`;
 
   const targetPrompt =
@@ -239,6 +242,20 @@ Return the full structured JSON analysis written strictly in ${targetLanguage}.`
                 'disinfo_cascade',
               ],
             },
+            evidenceAssessment: {
+              type: Type.OBJECT,
+              description: 'Epistemic assessment only. All items are model-generated and unverified; do not invent citations or sources.',
+              properties: {
+                confidenceLevel: {
+                  type: Type.STRING,
+                  description: 'One of: low, moderate, high. Uncalibrated model self-assessment only.',
+                },
+                confidenceRationale: { type: Type.STRING },
+                inferences: { type: Type.ARRAY, items: { type: Type.STRING } },
+                uncertainties: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['confidenceLevel', 'confidenceRationale', 'inferences', 'uncertainties'],
+            },
             redTeamCounter: { type: Type.STRING },
             filmScene: {
               type: Type.OBJECT,
@@ -279,6 +296,7 @@ Return the full structured JSON analysis written strictly in ${targetLanguage}.`
             'disinfoVelocity',
             'scenarioDelta',
             'achEvidence',
+            'evidenceAssessment',
             'redTeamCounter',
             'filmScene',
           ],
@@ -295,7 +313,21 @@ Return the full structured JSON analysis written strictly in ${targetLanguage}.`
     }
 
     const parsed = JSON.parse(rawText);
-    return NextResponse.json({ analysis: parsed });
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'Gemini returned an invalid analysis object.' }, { status: 502 });
+    }
+    const analysis = parsed as Record<string, unknown>;
+    const analysisQuality = buildAiAnalysisQuality(analysis.evidenceAssessment, {
+      model,
+      generatedAtUtc: new Date().toISOString(),
+      source: body.event
+        ? {
+            sourceName: body.event.sourceName,
+            timestamp: body.event.timestamp,
+          }
+        : null,
+    });
+    return NextResponse.json({ analysis, analysisQuality });
   } catch (err) {
     const errorName = err instanceof Error ? err.name : 'UnknownError';
     console.error('Gemini analysis request failed', { model, errorName });

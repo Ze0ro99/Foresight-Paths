@@ -176,6 +176,69 @@ export default function EventDetailInspector({
             {event.technicalDetails} · المصدر: {event.sourceName}
           </p>
 
+          {event.aiAnalysisQuality && (
+            <section
+              aria-label="حدود تحليل الذكاء الاصطناعي"
+              className="mt-3 rounded-md border border-[#2B2856] bg-[#0C0D16] p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h5 className="text-xs font-bold text-white">
+                  حدود الاستدلال الآلي ومصدر المدخلات
+                </h5>
+                <span className="rounded border border-[#2B2856] px-2 py-1 text-[10px] text-[#C4B5FD]">
+                  {event.aiAnalysisQuality.modelSelfAssessmentLevel === 'high'
+                    ? 'تقدير النموذج: مرتفع'
+                    : event.aiAnalysisQuality.modelSelfAssessmentLevel === 'moderate'
+                      ? 'تقدير النموذج: متوسط'
+                      : 'تقدير النموذج: منخفض'}
+                </span>
+              </div>
+
+              <p className="mt-2 text-xs leading-relaxed text-[#CBD5E1]">
+                بيانات الحدث واسم المصدر والطابع الزمني مقدّمة من العميل ولم يتم التحقق منها مستقلاً في هذا الطلب.
+                {event.aiAnalysisQuality.sourceMetadata?.name
+                  ? ` اسم المصدر المُدخل: ${event.aiAnalysisQuality.sourceMetadata.name}.`
+                  : ''}
+                {event.aiAnalysisQuality.sourceMetadata?.timestamp
+                  ? ` الطابع الزمني المُدخل: ${event.aiAnalysisQuality.sourceMetadata.timestamp}.`
+                  : ''}
+              </p>
+              <p className="mt-1 text-[11px] text-[#A5B4FC]">
+                النموذج: {event.aiAnalysisQuality.model} · وقت التحليل: {event.aiAnalysisQuality.generatedAtUtc}
+              </p>
+              <p className="mt-1 text-[11px] text-[#A5B4FC]">
+                مستوى الثقة تقدير ذاتي من النموذج وليس احتمالاً معايراً. لم تُسترجع مراجع أو استشهادات مستقلة لهذا التحليل.
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-[#E5E7EB]">
+                مبرر تقدير الثقة: {event.aiAnalysisQuality.confidenceRationale}
+              </p>
+
+              {event.aiAnalysisQuality.inferences.length > 0 && (
+                <div className="mt-3">
+                  <div className="text-[11px] font-semibold text-[#C4B5FD]">
+                    استنتاجات النموذج — تحتاج إلى تحقق
+                  </div>
+                  <ul className="mt-1 list-disc space-y-1 pr-4 text-xs leading-relaxed text-[#CBD5E1]">
+                    {event.aiAnalysisQuality.inferences.map((item, index) => (
+                      <li key={`inference-${index}`}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="mt-3">
+                <div className="text-[11px] font-semibold text-[#FBBF24]">
+                  مواطن عدم اليقين
+                </div>
+                <ul className="mt-1 list-disc space-y-1 pr-4 text-xs leading-relaxed text-[#CBD5E1]">
+                  {event.aiAnalysisQuality.uncertainties.map((item, index) => (
+                    <li key={`uncertainty-${index}`}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+          )}
+
           <div className="mt-3 divide-y divide-[#1E1B4B] rounded-md border border-[#2B2856] bg-[#0C0D16]">
             {hypothesisIds.map((hId) => {
               const cell = event.achEvidence[hId];
