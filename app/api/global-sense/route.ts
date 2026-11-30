@@ -2,29 +2,12 @@ import { NextResponse } from 'next/server';
 import { getSupabaseServerHeaders, getSupabaseServerKeyKind } from '@/lib/supabase-server-headers.mjs';
 import { enrichGlobalSignal } from '@/lib/world-monitor-engine';
 import { GlobalSensedSignal } from '@/lib/types';
-
-interface UsgsFeature {
-  id: string;
-  properties: {
-    mag: number | null;
-    place: string | null;
-    time: number | null;
-    url: string | null;
-    title: string | null;
-  };
-  geometry: {
-    coordinates: [number, number, number];
-  };
-}
-
-interface EonetEvent {
-  id: string;
-  title: string;
-  link?: string;
-  categories?: { id: string; title: string }[];
-  geometry?: { date: string; coordinates: [number, number] | number[][] }[];
-}
-
+import {
+  normalizeUsgsFeatures,
+  normalizeEonetEvents,
+  toUsgsHazardPersistenceRows,
+  toEonetHazardPersistenceRows,
+} from '@/lib/global-sense-normalization.mjs';
 
 async function persistHazards(
   sourceKey: 'usgs-earthquakes' | 'nasa-eonet',
@@ -67,21 +50,12 @@ async function persistHazards(
   }
 }
 
-function classifyEonetHazard(title: string): string {
-  const value = title.toLowerCase();
-  if (/wildfire|fire/.test(value)) return 'wildfire';
-  if (/flood/.test(value)) return 'flood';
-  if (/storm|hurricane|cyclone|typhoon/.test(value)) return 'storm';
-  if (/volcano|volcanic/.test(value)) return 'volcano';
-  if (/tsunami/.test(value)) return 'tsunami';
-  if (/drought/.test(value)) return 'drought';
-  return 'other';
-}
-
 export async function GET() {
   const signals: GlobalSensedSignal[] = [];
   let usgsCount = 0;
   let eonetCount = 0;
+  let usgsAvailable = false;
+  let eonetAvailable = false;
 
   // USGS authoritative earthquake feed (M4.5+, past 24 hours).
   try {
@@ -93,48 +67,29 @@ export async function GET() {
       }
     );
     if (usgsRes.ok) {
-      const geo = (await usgsRes.json()) as { features?: UsgsFeature[] };
-      const features = Array.isArray(geo.features) ? geo.features.slice(0, 8) : [];
-      for (const f of features) {
-        const lng = f.geometry?.coordinates?.[0];
-        const lat = f.geometry?.coordinates?.[1];
-        const sourceTime = f.properties?.time;
-        // Missing source timestamps must not be replaced with the current time.
-        if (
-          typeof lat !== 'number' ||
-          typeof lng !== 'number' ||
-          !Number.isFinite(lat) ||
-          !Number.isFinite(lng) ||
-          lat < -90 ||
-          lat > 90 ||
-          lng < -180 ||
-          lng > 180 ||
-          typeof sourceTime !== 'number' ||
-          !Number.isFinite(sourceTime) ||
-          sourceTime > Date.now() + 5 * 60 * 1000 ||
-          typeof f.properties?.mag !== 'number' ||
-          !Number.isFinite(f.properties.mag)
-        ) {
-          continue;
+      const geo = await usgsRes.json() as { features?: unknown };
+      if (geo && typeof geo === 'object' && Array.isArray(geo.features)) {
+        usgsAvailable = true;
+        const features = normalizeUsgsFeatures(geo.features, Date.now(), 8);
+        for (const feature of features) {
+          const mag = Number(feature.magnitude.toFixed(1));
+          signals.push(
+            enrichGlobalSignal({
+              id: `usgs-${feature.id}`,
+              source: 'USGS_Seismic',
+              category: 'seismic',
+              title: feature.title || `M ${mag} Earthquake`,
+              locationName: feature.place,
+              lat: feature.lat,
+              lng: feature.lng,
+              magnitudeOrSeverity: mag,
+              severityLabel: `M${mag}`,
+              publishedAtIso: feature.observedAt,
+              url: feature.url,
+            })
+          );
         }
-        const mag = Number(f.properties.mag.toFixed(1));
-        const ts = new Date(sourceTime).toISOString();
-        signals.push(
-          enrichGlobalSignal({
-            id: `usgs-${f.id}`,
-            source: 'USGS_Seismic',
-            category: 'seismic',
-            title: f.properties?.title || `M ${mag} Earthquake`,
-            locationName: f.properties?.place || 'Global Seismic Zone',
-            lat,
-            lng,
-            magnitudeOrSeverity: mag,
-            severityLabel: `M${mag}`,
-            publishedAtIso: ts,
-            url: f.properties?.url ?? undefined,
-          })
-        );
-        usgsCount++;
+        usgsCount = features.length;
       }
     }
   } catch {
@@ -151,48 +106,30 @@ export async function GET() {
       }
     );
     if (eonetRes.ok) {
-      const data = (await eonetRes.json()) as { events?: EonetEvent[] };
-      const events = Array.isArray(data.events) ? data.events : [];
-      for (const ev of events) {
-        const latestGeom = ev.geometry?.[ev.geometry.length - 1];
-        const coords = latestGeom?.coordinates;
-        const sourceTime = latestGeom?.date;
-        if (
-          !Array.isArray(coords) ||
-          typeof coords[0] !== 'number' ||
-          typeof coords[1] !== 'number' ||
-          !Number.isFinite(coords[0]) ||
-          !Number.isFinite(coords[1]) ||
-          coords[0] < -180 ||
-          coords[0] > 180 ||
-          coords[1] < -90 ||
-          coords[1] > 90 ||
-          typeof sourceTime !== 'string' ||
-          !Number.isFinite(Date.parse(sourceTime)) ||
-          Date.parse(sourceTime) > Date.now() + 5 * 60 * 1000
-        ) {
-          continue;
+      const data = await eonetRes.json() as { events?: unknown };
+      if (data && typeof data === 'object' && Array.isArray(data.events)) {
+        eonetAvailable = true;
+        const events = normalizeEonetEvents(data.events, Date.now(), 6);
+        for (const event of events) {
+          signals.push(
+            enrichGlobalSignal({
+              id: `eonet-${event.id}`,
+              source: 'NASA_EONET',
+              category: 'natural_hazard',
+              title: event.title,
+              // EONET geometry is not necessarily a named city or exact incident location.
+              locationName: `${event.categoryTitle} event geometry`,
+              lat: event.lat,
+              lng: event.lng,
+              // EONET does not provide a comparable severity score here; do not invent one.
+              magnitudeOrSeverity: 0,
+              severityLabel: 'Unrated (NASA EONET)',
+              publishedAtIso: event.observedAt,
+              url: event.url,
+            })
+          );
         }
-        const [lng, lat] = coords;
-        const catTitle = ev.categories?.[0]?.title ?? 'Natural Hazard';
-        signals.push(
-          enrichGlobalSignal({
-            id: `eonet-${ev.id}`,
-            source: 'NASA_EONET',
-            category: 'natural_hazard',
-            title: ev.title,
-            // EONET geometry is not necessarily a named city or exact incident location.
-            locationName: `${catTitle} event geometry`,
-            lat,
-            lng,
-            // EONET does not provide a comparable severity score here; do not invent one.
-            magnitudeOrSeverity: 0,
-            severityLabel: 'Unrated (NASA EONET)',
-            publishedAtIso: new Date(sourceTime).toISOString(),
-            url: ev.link,
-          })
-        );
-        eonetCount++;
+        eonetCount = events.length;
       }
     }
   } catch {
@@ -202,48 +139,25 @@ export async function GET() {
   signals.sort((a, b) => a.ageHours - b.ageHours);
 
   const observedAt = new Date().toISOString();
-  const usgsRows = signals
-    .filter((signal) => signal.source === 'USGS_Seismic')
-    .map((signal) => ({
-      external_id: signal.id.replace(/^usgs-/, ''),
-      hazard_type: 'earthquake',
-      title: signal.title,
-      description: null,
-      severity_label: signal.severityLabel,
-      magnitude: signal.magnitudeOrSeverity,
-      latitude: signal.lat,
-      longitude: signal.lng,
-      location_label: signal.locationName,
-      occurred_at: signal.publishedAtIso,
-      observed_at: observedAt,
-      source_url: signal.url || 'https://earthquake.usgs.gov/',
-      status: 'active',
-      properties: { provider: 'USGS', signal_category: signal.category },
-    }));
-  const eonetRows = signals
-    .filter((signal) => signal.source === 'NASA_EONET')
-    .map((signal) => ({
-      external_id: signal.id.replace(/^eonet-/, ''),
-      hazard_type: classifyEonetHazard(signal.title),
-      title: signal.title,
-      description: null,
-      severity_label: signal.severityLabel,
-      magnitude: null,
-      latitude: signal.lat,
-      longitude: signal.lng,
-      location_label: signal.locationName,
-      occurred_at: signal.publishedAtIso,
-      observed_at: observedAt,
-      source_url: signal.url || 'https://eonet.gsfc.nasa.gov/',
-      status: 'active',
-      properties: { provider: 'NASA EONET', geometry_is_event_location: true },
-    }));
+  const usgsRows = toUsgsHazardPersistenceRows(signals, observedAt);
+  const eonetRows = toEonetHazardPersistenceRows(signals, observedAt);
   const persistence = await Promise.all([
     persistHazards('usgs-earthquakes', usgsRows),
     persistHazards('nasa-eonet', eonetRows),
   ]);
 
+  const status = usgsAvailable && eonetAvailable
+    ? 'ok'
+    : usgsAvailable || eonetAvailable
+      ? 'partial'
+      : 'unavailable';
+
   return NextResponse.json({
+    status,
+    sourceStatus: {
+      usgs: usgsAvailable ? 'ok' : 'unavailable',
+      nasaEonet: eonetAvailable ? 'ok' : 'unavailable',
+    },
     fetchedAtUtc: observedAt,
     persistence: { usgs: persistence[0], nasaEonet: persistence[1] },
     coverage: 'partial',
@@ -255,5 +169,5 @@ export async function GET() {
       osintCount: 0,
     },
     signals,
-  });
+  }, { status: status === 'unavailable' ? 503 : 200 });
 }
