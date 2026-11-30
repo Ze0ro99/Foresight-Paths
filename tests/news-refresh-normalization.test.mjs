@@ -46,7 +46,7 @@ test('rejects unsafe URLs, credentials, invalid dates, future dates, and expired
     { title: 'invalid date', url: 'https://example.org/b', seendate: 'not-a-date' },
     { title: 'future', url: 'https://example.org/c', seendate: '20261128T210000Z' },
     { title: 'expired', url: 'https://example.org/d', seendate: older },
-    { title: 'missing title', url: 'https://example.org/e', seendate: recent },
+    { title: '', url: 'https://example.org/e', seendate: recent },
   ], now);
 
   assert.deepEqual(result, []);
