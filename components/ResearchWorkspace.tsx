@@ -313,7 +313,8 @@ export default function ResearchWorkspace() {
   const mergeAiAnalysisIntoEvent = (
     baseEvent: LiveEvent,
     aiData: Record<string, unknown>,
-    currentProbs = probabilities
+    currentProbs = probabilities,
+    aiAnalysisQuality?: LiveEvent['aiAnalysisQuality']
   ): LiveEvent => {
     const validSectors: SectorType[] = [
       'telecom',
@@ -419,6 +420,7 @@ export default function ResearchWorkspace() {
         aiData.redTeamCounter || baseEvent.redTeamCounter
       ),
       aiAnalyzed: true,
+      aiAnalysisQuality: aiAnalysisQuality || baseEvent.aiAnalysisQuality,
       filmScene: aiFilm
         ? {
             id: `scene-${baseEvent.id}`,
@@ -491,7 +493,7 @@ export default function ResearchWorkspace() {
         setApiError(payload.error || UI_COPY[locale].geminiErrTitle);
         return;
       }
-      const enriched = mergeAiAnalysisIntoEvent(baseEvent, payload.analysis);
+      const enriched = mergeAiAnalysisIntoEvent(baseEvent, payload.analysis, probabilities, payload.analysisQuality);
       setEvents((prev) => [...prev, enriched]);
       setSelectedItem({ kind: 'event', id: enriched.id });
       setIsAddModalOpen(false);
@@ -524,7 +526,7 @@ export default function ResearchWorkspace() {
         setApiError(payload.error || UI_COPY[locale].geminiErrTitle);
         return;
       }
-      const enriched = mergeAiAnalysisIntoEvent(target, payload.analysis);
+      const enriched = mergeAiAnalysisIntoEvent(target, payload.analysis, probabilities, payload.analysisQuality);
       setEvents((prev) =>
         prev.map((ev) => (ev.id === target.id ? enriched : ev))
       );
@@ -588,7 +590,7 @@ export default function ResearchWorkspace() {
         (lastEvent?.elapsedMinutes ?? 0) + 18,
         locale
       );
-      const enriched = mergeAiAnalysisIntoEvent(skeleton, payload.analysis);
+      const enriched = mergeAiAnalysisIntoEvent(skeleton, payload.analysis, probabilities, payload.analysisQuality);
       setEvents((prev) => [...prev, enriched]);
       setSelectedItem({ kind: 'event', id: enriched.id });
     } catch (err) {
