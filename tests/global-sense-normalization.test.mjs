@@ -78,7 +78,7 @@ test('USGS text is sanitized and unsafe source URLs are omitted', () => {
   const [record] = normalizeUsgsFeatures([
     usgsFeature('clean', {
       properties: {
-        title: '  M 4.8\\u0000\\nExample   event ',
+        title: '  M 4.8\u0000\nExample   event ',
         place: '',
         url: 'https://user:pass@example.org/event',
       },
