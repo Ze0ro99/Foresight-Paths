@@ -78,6 +78,18 @@ test('preserves an Edge Function 503 payload as an explicit empty/unavailable fe
   assert.deepEqual(result.articles, []);
 });
 
+test('preserves mixed-case GDELT error names returned by the Edge Function', () => {
+  const result = normalizeNewsRefreshPayload({
+    status: 'unavailable',
+    persistence: 'skipped_source_unavailable',
+    sourceError: 'GDELT_TimeoutError',
+    articles: [],
+  }, now);
+
+  assert.equal(result.sourceError, 'GDELT_TimeoutError');
+  assert.ok(result.categoriesUnavailable.includes('cyber'));
+});
+
 test('transport failures use a stable error code and never expose raw upstream text', () => {
   const result = createUnavailableNewsPayload('NEWS_REFRESH_UNAVAILABLE', now);
   assert.equal(result.sourceError, 'NEWS_REFRESH_UNAVAILABLE');
