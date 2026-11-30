@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPiGatewayReadiness } from '@/lib/pi-readiness.mjs';
-import { getSupabaseServerHeaders, getSupabaseServerKeyKind } from '@/lib/supabase-server-headers.mjs';
+import { getSupabaseServerHeaders, getSupabaseServerKey, getSupabaseServerKeyKind, getSupabaseServerUrl } from '@/lib/supabase-server-headers.mjs';
 import { openPiAppStudioSession, PI_APP_SESSION_COOKIE } from '@/lib/pi-appstudio-session.mjs';
 import { AUTHORITATIVE_PLAN_PRICES_PI, getRecoverableTestnetPayment } from '@/lib/pi-payment.mjs';
 import { readBoundedJsonObject } from '@/lib/bounded-json.mjs';
@@ -47,8 +47,8 @@ function unavailable(message: string, status = 503) {
 
 function getSupabaseConfig() {
   return {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL?.trim(),
-    key: process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
+    url: getSupabaseServerUrl(),
+    key: getSupabaseServerKey(),
   };
 }
 

@@ -24,7 +24,7 @@ Configure values directly in Vercel. Never paste secret values into chat, source
 - `PI_DIRECT_TESTNET_ENABLED`: `true` only when intentionally testing direct Pi Testnet mode.
 - `PI_APP_SESSION_SECRET`: server-only session-encryption secret, at least 32 characters.
 - `PI_API_KEY`: Testnet Server API Key; server-only and only needed for Platform API/payment operations.
-- `SUPABASE_SERVICE_ROLE_KEY`: elevated server-only key for private ledger RPCs; never use a publishable/anon key and never expose it in a browser variable.
+- `SUPABASE_SECRET_KEY`: preferred elevated server-only Supabase key (`sb_secret_...`) for private ledger RPCs. `SUPABASE_SERVICE_ROLE_KEY` remains a backward-compatible alias for legacy deployments. Never use a publishable/anon key or expose it in a browser variable.
 - `PI_PAYMENTS_ENABLED`: keep `false` until a separate, explicitly approved Test-Pi payment test.
 - `PI_PAYMENT_INTENT_LEDGER_READY`: keep `false` until the private RPCs and service-role credential are verified at runtime.
 - `PI_ENTITLEMENT_LEDGER_ENABLED`: keep `false`; V1 does not issue paid credits or entitlements.

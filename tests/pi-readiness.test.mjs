@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getPiGatewayReadiness } from '../lib/pi-readiness.mjs';
-import { getSupabaseServerKeyKind, getSupabaseServerHeaders } from '../lib/supabase-server-headers.mjs';
+import { getSupabaseServerKey, getSupabaseServerKeyKind, getSupabaseServerHeaders, getSupabaseServerUrl } from '../lib/supabase-server-headers.mjs';
 
 const configured = {
   PI_API_KEY: 'testnet-server-key',
@@ -23,7 +23,7 @@ test('blank or whitespace server secrets are treated as missing', () => {
   });
   assert.equal(result.paymentEnabled, false);
   assert.equal(result.status, 'awaiting_server_credentials');
-  assert.deepEqual(result.missingRequirements.slice(0, 2), ['PI_API_KEY', 'SUPABASE_SERVICE_ROLE_KEY']);
+  assert.deepEqual(result.missingRequirements.slice(0, 2), ['PI_API_KEY', 'SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY']);
 });
 
 test('placeholder server keys never enable Testnet payment execution', () => {
@@ -105,6 +105,31 @@ test('a missing payment-intent ledger flag keeps payments disabled', () => {
 });
 
 
+test('modern Supabase Secret API key and server URL names are supported', () => {
+  const env = {
+    ...configured,
+    SUPABASE_SECRET_KEY: 'sb_secret_modern_test_value',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_publishable_legacy_wrong_value',
+    SUPABASE_URL: 'https://server-project.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://browser-project.supabase.co',
+  };
+  const result = getPiGatewayReadiness(env);
+  assert.equal(result.paymentEnabled, true);
+  assert.equal(result.supabaseServerKeyConfigured, true);
+  assert.equal(result.supabaseServerKeyKind, 'secret_key');
+  assert.equal(getSupabaseServerKey(env), 'sb_secret_modern_test_value');
+  assert.equal(getSupabaseServerUrl(env), 'https://server-project.supabase.co');
+});
+
+test('legacy Supabase environment variable names remain supported', () => {
+  const env = {
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_legacy_compatible_value',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://legacy-project.supabase.co',
+  };
+  assert.equal(getSupabaseServerKey(env), 'sb_secret_legacy_compatible_value');
+  assert.equal(getSupabaseServerUrl(env), 'https://legacy-project.supabase.co');
+});
+
 test('Supabase private ledger accepts only elevated server key formats', () => {
   assert.equal(getSupabaseServerKeyKind('sb_secret_test_only_value'), 'secret_key');
   assert.equal(getSupabaseServerKeyKind('sb_publishable_public_key'), 'publishable_key');
@@ -124,6 +149,6 @@ test('publishable and unknown Supabase keys never configure the private Pi ledge
     assert.equal(result.supabaseServiceRoleKeyConfigured, false);
     assert.equal(result.ledgerConfigured, false);
     assert.equal(result.paymentEnabled, false);
-    assert.ok(result.missingRequirements.includes('SUPABASE_SERVICE_ROLE_KEY'));
+    assert.ok(result.missingRequirements.includes('SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY'));
   }
 });

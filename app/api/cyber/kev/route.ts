@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseServerHeaders, getSupabaseServerKeyKind } from '@/lib/supabase-server-headers.mjs';
+import { getSupabaseServerHeaders, getSupabaseServerKey, getSupabaseServerKeyKind, getSupabaseServerUrl } from '@/lib/supabase-server-headers.mjs';
 import { normalizeCisaKevCatalog } from '@/lib/cisa-kev.mjs';
 import { fromCisaKevCacheRows, toCisaKevCacheRows } from '@/lib/cisa-kev-cache.mjs';
 
@@ -31,11 +31,14 @@ function adminCredential(): AdminCredential | null {
       if (getSupabaseServerKeyKind(secret) === 'secret_key') return { key: (secret as string).trim() };
     } catch { /* legacy service-role fallback below */ }
   }
-  const legacy = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  return getSupabaseServerKeyKind(legacy) === 'legacy_service_role_jwt' ? { key: legacy! } : null;
+  const configured = getSupabaseServerKey();
+  const kind = getSupabaseServerKeyKind(configured);
+  return kind === 'secret_key' || kind === 'legacy_service_role_jwt'
+    ? { key: configured }
+    : null;
 }
 function supabaseBaseUrl(): string | null {
-  const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const raw = getSupabaseServerUrl();
   if (!raw) return null;
   try {
     const url = new URL(raw);

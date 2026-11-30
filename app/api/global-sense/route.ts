@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getSupabaseServerHeaders, getSupabaseServerKeyKind } from '@/lib/supabase-server-headers.mjs';
+import { getSupabaseServerHeaders, getSupabaseServerKey, getSupabaseServerKeyKind, getSupabaseServerUrl } from '@/lib/supabase-server-headers.mjs';
 import { enrichGlobalSignal } from '@/lib/world-monitor-engine';
 import { GlobalSensedSignal } from '@/lib/types';
 import {
@@ -13,9 +13,9 @@ async function persistHazards(
   sourceKey: 'usgs-earthquakes' | 'nasa-eonet',
   rows: Array<Record<string, unknown>>,
 ): Promise<string> {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base || !key || key === 'YOUR_SUPABASE_SERVICE_ROLE_KEY') return 'not_configured';
+  const base = getSupabaseServerUrl();
+  const key = getSupabaseServerKey();
+  if (!base || !key) return 'not_configured';
   const keyKind = getSupabaseServerKeyKind(key);
   if (keyKind !== 'secret_key' && keyKind !== 'legacy_service_role_jwt') return 'server_key_misconfigured';
   if (rows.length === 0) return 'no_new_rows';

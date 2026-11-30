@@ -19,9 +19,9 @@ Add the following under **Project → Settings → Environment Variables**, for 
 | `GEMINI_API_KEY` | Gemini event analysis | Server-only secret. Never expose with `NEXT_PUBLIC_`. |
 | `GEMINI_MODEL` | Gemini model selection | Defaults to `gemini-3.8-flash`; override only with a model enabled for the key. |
 | `PI_API_KEY` | Pi server-side identity/payment operations | Testnet app key for Preview; server-only secret. |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public read-only Foresight data | Must point to `foresight-paths-dev`, not the PiRC project. |
+| `SUPABASE_URL` | Server-side Supabase access | Preferred server URL; must point to `foresight-paths-dev`, not the PiRC project. `NEXT_PUBLIC_SUPABASE_URL` remains the browser/public URL and a server fallback. |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public read-only Foresight data | Publishable key; RLS limits public access to SELECT. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Private Vercel RPCs: Pi payment intents, CISA cache, Global Sense persistence, URL-inspection rate limits | Server-only elevated key. Accepts a modern `sb_secret_...` key or a legacy JWT with `role=service_role`; rejects publishable/anon/user keys. Never use a `NEXT_PUBLIC_` prefix. The GDELT refresh Edge Function uses Supabase's injected `SUPABASE_SECRET_KEYS` internally. |
+| `SUPABASE_SECRET_KEY` | Private Vercel RPCs: Pi payment intents, CISA cache, Global Sense persistence, URL-inspection rate limits | Preferred server-only key (`sb_secret_...`). The legacy `SUPABASE_SERVICE_ROLE_KEY` name remains supported for migration compatibility; legacy JWT keys must carry `role=service_role`. Publishable/anon/user keys are rejected. Never use a `NEXT_PUBLIC_` prefix. The GDELT refresh Edge Function uses Supabase's injected `SUPABASE_SECRET_KEYS` internally. |
 | `PI_NETWORK` | Pi server environment | Must be exactly `Pi Testnet` for this gateway. Mainnet is rejected. |
 | `PI_SANDBOX_MODE` | Pi server environment | `true` by default; `false` only for explicitly enabled direct Testnet mode. |
 | `PI_DIRECT_TESTNET_ENABLED` | Direct Testnet SDK mode | Must be `true` when `PI_SANDBOX_MODE=false`; does not change the app's registered network. |
