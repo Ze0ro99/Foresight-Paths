@@ -27,36 +27,30 @@ jobs:
           PY
       - name: Package complete tracked application
         run: |
-          mkdir -p out
           python - <<'PY'
-          from pathlib import Path
-          import zipfile, os
-          out='out/Foresight-Paths-Pi-App-Studio.zip'
-          with zipfile.ZipFile(out, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-              for path in sorted(Path('.').rglob('*')):
-                  if not path.is_file():
-                      continue
-                  if any(part in {'.git', '.github'} for part in path.parts):
-                      continue
-                  if path.name.startswith('.env') and path.name != '.env.example':
-                      continue
-                  if any(part in {'node_modules', '.next', 'coverage', 'dist', 'build'} for part in path.parts):
-                      continue
-                  zf.write(path, path.as_posix())
+          import os, zipfile
+          out='Foresight-Paths-Pi-App-Studio.zip'
+          skip={'.git','.github','node_modules','.next','coverage','dist','build'}
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as zf:
+              for root, dirs, files in os.walk('.'):
+                  dirs[:] = [d for d in dirs if d not in skip]
+                  for name in files:
+                      path=os.path.join(root,name)
+                      if name.startswith('.env') and name != '.env.example':
+                          continue
+                      zf.write(path, os.path.relpath(path,'.'))
           size=os.path.getsize(out)
           print(f'ZIP_SIZE_BYTES={size}')
-          print('PI_STUDIO_LIMIT_BYTES=1000000')
           if size > 1000000:
-              raise SystemExit('ZIP exceeds Pi App Studio 1 MB limit; no oversized artifact will be published.')
+              raise SystemExit('ZIP exceeds Pi App Studio 1 MB limit.')
           with zipfile.ZipFile(out) as zf:
               bad=zf.testzip()
-              if bad:
-                  raise SystemExit(f'ZIP integrity check failed: {bad}')
+              if bad: raise SystemExit(f'ZIP integrity check failed: {bad}')
               print(f'ZIP_FILE_COUNT={len(zf.namelist())}')
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: foresight-paths-pi-app-studio
-          path: out/Foresight-Paths-Pi-App-Studio.zip
+          path: Foresight-Paths-Pi-App-Studio.zip
           if-no-files-found: error
           retention-days: 1
