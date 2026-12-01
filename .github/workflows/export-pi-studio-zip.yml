@@ -1,0 +1,60 @@
+name: Export complete Pi App Studio source ZIP
+on:
+  push:
+    branches:
+      - export/pi-studio-zip-20261201
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cf1bd7aa4a52c05e761233915a6289a20ad7fadd
+      - name: Optimize bundled JPEG assets without removing them
+        run: |
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for path in Path('public').rglob('*'):
+              if path.is_file() and path.suffix.lower() in {'.jpg', '.jpeg'}:
+                  with Image.open(path) as image:
+                      image.thumbnail((1200, 1200), Image.Resampling.LANCZOS)
+                      image.convert('RGB').save(path, 'JPEG', quality=62, optimize=True, progressive=True)
+          PY
+      - name: Package complete tracked application
+        run: |
+          mkdir -p out
+          python - <<'PY'
+          import os, zipfile
+          out='out/Foresight-Paths-Pi-App-Studio.zip'
+          skip={'.git','node_modules','.next','coverage','dist','build','out'}
+          with zipfile.ZipFile(out,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=9) as zf:
+              for root, dirs, files in os.walk('.'):
+                  dirs[:] = [d for d in dirs if d not in skip]
+                  for name in files:
+                      path=os.path.join(root,name)
+                      rel=os.path.relpath(path,'.')
+                      if rel == '.github/workflows/export-pi-studio-zip.yml':
+                          continue
+                      if name.startswith('.env') and name != '.env.example':
+                          continue
+                      zf.write(path, rel)
+          size=os.path.getsize(out)
+          print(f'ZIP_SIZE_BYTES={size}')
+          if size > 1000000:
+              raise SystemExit('ZIP exceeds Pi App Studio 1 MB limit.')
+          with zipfile.ZipFile(out) as zf:
+              bad=zf.testzip()
+              if bad: raise SystemExit(f'ZIP integrity check failed: {bad}')
+              print(f'ZIP_FILE_COUNT={len(zf.namelist())}')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foresight-paths-pi-app-studio
+          path: out/Foresight-Paths-Pi-App-Studio.zip
+          if-no-files-found: error
+          retention-days: 1
