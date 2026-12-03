@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { exchangePiAccessToken, PiAppStudioAuthError } from '@/lib/pi-appstudio-auth.mjs';
+import { exchangePiAccessToken, PiAppStudioAuthError, verifyPiAccessToken } from '@/lib/pi-appstudio-auth.mjs';
 import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
@@ -61,9 +61,18 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }));
   }
 
-  // Browser-supplied uid and username are ignored. Only App Studio establishes identity.
   try {
-    const verified = await exchangePiAccessToken(body.accessToken);
+    // Verify identity independently with Pi before relying on App Studio session exchange.
+    const platformUser = await verifyPiAccessToken(body.accessToken);
+    const appStudioSession = await exchangePiAccessToken(body.accessToken);
+    if (appStudioSession.user.uid !== platformUser.uid) {
+      throw new PiAppStudioAuthError('Pi Platform and App Studio returned different user identities.', 401);
+    }
+
+    const verified = {
+      sessionToken: appStudioSession.sessionToken,
+      user: platformUser,
+    };
     const encryptedSession = sealPiAppStudioSession(verified, secret);
     if (encryptedSession.length > 3800) {
       return noStore(NextResponse.json({ error: 'App Studio session is too large for a secure browser cookie.' }, { status: 502 }));
