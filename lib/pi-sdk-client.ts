@@ -1,11 +1,25 @@
 'use client';
 
+type PiPaymentData = {
+  amount: number;
+  memo: string;
+  metadata: Record<string, string>;
+};
+
+type PiPaymentCallbacks = {
+  onReadyForServerApproval: (paymentId: string) => void | Promise<void>;
+  onReadyForServerCompletion: (paymentId: string, txid: string) => void | Promise<void>;
+  onCancel: (paymentId: string) => void;
+  onError: (error: Error, payment?: unknown) => void;
+};
+
 type PiSdk = {
   init: (config: { version: string }) => Promise<void> | void;
   authenticate: (
     scopes: string[],
     onIncompletePaymentFound: (payment: unknown) => void,
   ) => Promise<{ accessToken: string; user?: { uid?: string; username?: string } }>;
+  createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void;
   signIn?: (options: {
     clientId: string;
     redirectUri: string;

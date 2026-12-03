@@ -17,9 +17,10 @@ test('awaits Pi SDK v2 initialization without passing sandbox', async () => {
   assert.match(sdk, /await initialization/);
   assert.match(sdk, /init\(\{ version: '2\.0' \}\)/);
   assert.doesNotMatch(sdk, /init\(\{[^}]*sandbox/);
+  assert.match(sdk, /createPayment: \(paymentData: PiPaymentData, callbacks: PiPaymentCallbacks\)/);
 });
 
-test('App Studio sign-in requests username only and submits only the access token', async () => {
+test('App Studio identity sign-in requests username only and submits only the access token', async () => {
   const login = await read('../components/PiAppStudioSignIn.tsx');
   assert.match(login, /authenticate\(\s*\[\s*'username'\s*\]/);
   assert.match(login, /body: JSON\.stringify\(\{ accessToken: auth\.accessToken \}\)/);
@@ -33,10 +34,31 @@ test('App Studio route verifies the access token server-side and does not trust 
   assert.doesNotMatch(route, /body\.uid|body\.username/);
 });
 
-test('the legacy payment panel is now identity-only until explicit payment release', async () => {
+test('Testnet payment panel authenticates payment scope and uses the Pi SDK callbacks', async () => {
   const panel = await read('../components/PiSandboxPaymentPanel.tsx');
-  assert.match(panel, /PiAppStudioSignInPanel/);
-  assert.doesNotMatch(panel, /createPayment|authenticate\(/);
+  assert.match(panel, /authenticate\(\s*\[\s*'username',\s*'payments'\s*\]/);
+  assert.match(panel, /createPayment\(/);
+  assert.match(panel, /onReadyForServerApproval/);
+  assert.match(panel, /onReadyForServerCompletion/);
+  assert.match(panel, /onIncompletePaymentFound|queueIncompletePayment/);
+  assert.match(panel, /payment_recover_incomplete/);
+  assert.match(panel, /payment_approve/);
+  assert.match(panel, /payment_complete/);
+  assert.match(panel, /entitlementGranted !== false/);
+});
+
+test('Testnet purchase metadata is bounded to server-known demo plans and no entitlement is delivered', async () => {
+  const panel = await read('../components/PiSandboxPaymentPanel.tsx');
+  const payment = await read('../lib/pi-payment.mjs');
+  const route = await read('../app/api/pi/verify/route.ts');
+  assert.match(panel, /testnet_payment_0_1_demo/);
+  assert.match(panel, /testnet_payment_1_0_demo/);
+  assert.match(panel, /network: 'Pi Testnet'/);
+  assert.match(payment, /testnet_payment_0_1_demo: '0\.1'/);
+  assert.match(payment, /testnet_payment_1_0_demo: '1'/);
+  assert.match(route, /network === 'Pi Testnet'/);
+  assert.match(route, /entitlementGranted: false/);
+  assert.doesNotMatch(panel, /PI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY/);
 });
 
 test('protocol gateway initializes Pi SDK before requesting username-only authentication', async () => {
