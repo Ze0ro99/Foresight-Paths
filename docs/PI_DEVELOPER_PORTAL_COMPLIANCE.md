@@ -22,6 +22,7 @@ This is an engineering-to-documentation comparison. It is not Pi Core Team appro
 |---|---|---|
 | Load the official Pi SDK and initialize v2 before SDK calls | `app/layout.tsx`, `lib/pi-sdk-client.ts` | Implemented |
 | Authenticate payment users with `username` and `payments` scopes | `components/PiSandboxPaymentPanel.tsx` | Implemented for the Testnet checkout surface |
+| Verify the Pi access token through official Platform API `/v2/me`, then match App Studio UID | `app/api/pi/auth/route.ts`, `lib/pi-appstudio-auth.mjs` | Implemented server-side; mismatched identities are rejected |
 | Exchange access token server-side for a protected App Studio session | `app/api/pi/auth/route.ts`, `lib/pi-appstudio-auth.mjs` | Implemented; the session is encrypted in an HttpOnly cookie |
 | Keep the Pi Server API key server-only | `app/api/pi/verify/route.ts` | Implemented; browser code sends only payment identifiers, plan IDs and transaction IDs |
 | Enforce server-owned demo amounts and Testnet metadata | `lib/pi-payment.mjs`, `app/api/pi/verify/route.ts` | Implemented for 0.1 Pi and 1 Pi Testnet demonstration plans |

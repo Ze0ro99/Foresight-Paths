@@ -29,7 +29,9 @@ test('App Studio identity sign-in requests username only and submits only the ac
 
 test('App Studio route verifies the access token server-side and does not trust client identity', async () => {
   const route = await read('../app/api/pi/auth/route.ts');
+  assert.match(route, /verifyPiAccessToken\(body\.accessToken\)/);
   assert.match(route, /exchangePiAccessToken\(body\.accessToken\)/);
+  assert.match(route, /appStudioSession\.user\.uid !== platformUser\.uid/);
   assert.match(route, /user: verified\.user/);
   assert.doesNotMatch(route, /body\.uid|body\.username/);
 });
