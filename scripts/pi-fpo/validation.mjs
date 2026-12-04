@@ -61,6 +61,33 @@ export function buildPiToml({ issuer, homeDomain }) {
   ].join('\n');
 }
 
+
+export function upsertPiToml(existing, options) {
+  if (typeof existing !== 'string') throw new TypeError('Existing Pi metadata must be a string.');
+  const generated = buildPiToml(options);
+  if (!existing.trim()) return generated;
+
+  const sections = existing.split(/(?=^\[\[CURRENCIES\]\]\s*$)/m);
+  const fpoIndexes = [];
+  for (let index = 0; index < sections.length; index += 1) {
+    const code = /(?:^|\n)code\s*=\s*"([^"]+)"/m.exec(sections[index])?.[1];
+    if (code === TOKEN_CODE) fpoIndexes.push(index);
+  }
+  if (fpoIndexes.length > 1) throw new Error('Pi metadata contains multiple FPO currency sections; manual reconciliation is required.');
+
+  if (fpoIndexes.length === 1) {
+    const index = fpoIndexes[0];
+    const existingIssuer = /(?:^|\n)issuer\s*=\s*"([^"]+)"/m.exec(sections[index])?.[1];
+    if (existingIssuer !== validateIssuerPublicKey(options.issuer)) {
+      throw new Error('Pi metadata already contains FPO with a different or unverified issuer; refusing to overwrite it.');
+    }
+    sections[index] = generated;
+    return sections.join('');
+  }
+
+  return existing.trimEnd() + '\n\n' + generated;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const homeDomain = normalizeDomain(process.env.HOME_DOMAIN ?? '');
