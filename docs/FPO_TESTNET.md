@@ -35,6 +35,9 @@ Run **FPO Pi Testnet Asset & Soroban Deployment** from the `main` branch in GitH
 
 - `home_domain`: the public HTTPS hostname that serves this Foresight deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
 - `initial_supply`: the exact FPO supply to issue, as a positive decimal with at most seven fractional digits. Stellar asset amounts use seven decimal places.
+- `distributor_public_key`: expected public address for the distributor secret. For this deployment, compare against the owner-supplied address `GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD`. The workflow derives the address from `DISTRIBUTOR_SECRET` and aborts if they do not match.
+
+The requested example initial supply is `10000000` (10 million FPO). This is a Testnet issuance input only; it does not establish price, value, or DEX liquidity.
 The workflow does not invent a supply, domain, liquidity ratio, or initial pool contribution. It does not require a Vercel CLI token when the repository is already connected to the Vercel project; public metadata verification is the release gate in either deployment mode.
 
 ## Automated sequence
