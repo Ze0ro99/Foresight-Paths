@@ -97,18 +97,12 @@ jobs:
           mkdir -p public/.well-known
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-          import { buildPiToml, normalizeDomain } from './scripts/pi-fpo/validation.mjs';
+          import { upsertPiToml, normalizeDomain } from './scripts/pi-fpo/validation.mjs';
           const issuer = process.env.FPO_ISSUER;
           const domain = normalizeDomain(process.env.HOME_DOMAIN ?? '');
           const path = 'public/.well-known/pi.toml';
-          if (existsSync(path)) {
-            const old = readFileSync(path, 'utf8');
-            const oldIssuer = /(?:^|\n)issuer\s*=\s*"([^"]+)"/m.exec(old)?.[1];
-            if (old.includes('[[CURRENCIES]]') && oldIssuer !== issuer) {
-              throw new Error('Existing Pi metadata has a different or unverified issuer; refusing to overwrite it.');
-            }
-          }
-          writeFileSync(path, buildPiToml({ issuer, homeDomain: domain }));
+          const existing = existsSync(path) ? readFileSync(path, 'utf8') : '';
+          writeFileSync(path, upsertPiToml(existing, { issuer, homeDomain: domain }));
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
