@@ -1,0 +1,210 @@
+name: FPO Pi Testnet Asset and Soroban Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_testnet_scope:
+        description: Type PI_TESTNET_FPO_ONLY to confirm this run issues only the separate FPO asset on Pi Testnet
+        required: true
+        type: string
+        default: 'PI_TESTNET_FPO_ONLY'
+      home_domain:
+        description: Public Vercel Preview hostname for this Testnet branch, without scheme or path
+        required: true
+        type: string
+      initial_supply:
+        description: Positive FPO supply, up to seven decimal places (example: 10000000)
+        required: true
+        type: string
+        default: '10000000'
+      distributor_public_key:
+        description: Expected Pi Testnet distributor public address; must match DISTRIBUTOR_SECRET
+        required: true
+        type: string
+        default: 'GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fpo-pi-testnet-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      HOME_DOMAIN: ${{ inputs.home_domain }}
+      INITIAL_SUPPLY: ${{ inputs.initial_supply }}
+      EXPECTED_DISTRIBUTOR_PUBLIC_KEY: ${{ inputs.distributor_public_key }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/fpo-testnet-asset-soroban
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Confirm strict Testnet FPO scope
+        env:
+          SCOPE_CONFIRMATION: ${{ inputs.confirm_testnet_scope }}
+        run: |
+          set -euo pipefail
+          [[ "$SCOPE_CONFIRMATION" == "PI_TESTNET_FPO_ONLY" ]] || { echo "::error::Scope confirmation mismatch. No transaction will be signed."; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/feat/fpo-testnet-asset-soroban" ]] || { echo "::error::FPO issuance is permitted only from its isolated feature branch, never main."; exit 1; }
+          echo "Confirmed: separate FPO asset on Pi Testnet only; no Pi app points, Mainnet token balances, rewards, or Production deployment are modified."
+
+      - name: Preflight secrets and token parameters
+        env:
+          ISSUER_SECRET: ${{ secrets.ISSUER_SECRET }}
+          DISTRIBUTOR_SECRET: ${{ secrets.DISTRIBUTOR_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ -n "$ISSUER_SECRET" ]] || { echo "::error::Missing ISSUER_SECRET; a separate activated Pi Testnet issuer wallet is required."; exit 1; }
+          [[ -n "$DISTRIBUTOR_SECRET" ]] || { echo "::error::Missing DISTRIBUTOR_SECRET."; exit 1; }
+          node scripts/pi-fpo/validation.mjs
+
+      - name: Install application and Stellar dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund @stellar/stellar-sdk@17.4.0
+
+      - name: Validate Foresight application
+        run: |
+          set -euo pipefail
+          npm run lint
+          npm test
+          npx tsc --noEmit
+          npm run build
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Supabase Edge Functions
+        run: deno check supabase/functions/agent-workbench/index.ts supabase/functions/news-refresh/index.ts
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Install Stellar CLI
+        run: cargo install --locked stellar-cli --features opt
+      - name: Test and build pinned official Pi subscription contract
+        run: bash scripts/pi-fpo/build-official-contract.sh
+
+      - name: Derive public issuer and distributor addresses
+        id: wallets
+        env:
+          ISSUER_SECRET: ${{ secrets.ISSUER_SECRET }}
+          DISTRIBUTOR_SECRET: ${{ secrets.DISTRIBUTOR_SECRET }}
+        run: |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'NODE'
+          import * as S from '@stellar/stellar-sdk';
+          const issuer = S.Keypair.fromSecret(process.env.ISSUER_SECRET);
+          const distributor = S.Keypair.fromSecret(process.env.DISTRIBUTOR_SECRET);
+          const expectedDistributor = process.env.EXPECTED_DISTRIBUTOR_PUBLIC_KEY?.trim();
+          if (!expectedDistributor || !S.StrKey.isValidEd25519PublicKey(expectedDistributor)) {
+            throw new Error('Expected distributor address must be a valid public Stellar/Pi address.');
+          }
+          if (distributor.publicKey() !== expectedDistributor) {
+            throw new Error('DISTRIBUTOR_SECRET does not match the supplied distributor public address. Refusing to proceed.');
+          }
+          if (issuer.publicKey() === distributor.publicKey()) throw new Error('Issuer and distributor must be separate wallets.');
+          console.log('issuer=' + issuer.publicKey());
+          console.log('distributor=' + distributor.publicKey());
+          NODE
+
+      - name: Publish FPO Pi metadata before issuance
+        env:
+          FPO_ISSUER: ${{ steps.wallets.outputs.issuer }}
+        run: |
+          set -euo pipefail
+          mkdir -p public/.well-known
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+          import { upsertPiToml, normalizeDomain } from './scripts/pi-fpo/validation.mjs';
+          const issuer = process.env.FPO_ISSUER;
+          const domain = normalizeDomain(process.env.HOME_DOMAIN ?? '');
+          const path = 'public/.well-known/pi.toml';
+          const existing = existsSync(path) ? readFileSync(path, 'utf8') : '';
+          writeFileSync(path, upsertPiToml(existing, { issuer, homeDomain: domain }));
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/.well-known/pi.toml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(pi-testnet): publish FPO token metadata"
+            git push origin feat/fpo-testnet-asset-soroban
+          fi
+
+      - name: Deploy metadata-enabled app to Vercel Preview only
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          git pull --ff-only origin feat/fpo-testnet-asset-soroban
+          npm run build
+          if [[ -n "${VERCEL_TOKEN:-}" ]]; then
+            npm install --global vercel@68.6.0
+            vercel pull --yes --environment=preview
+            vercel build
+            vercel deploy --prebuilt
+          else
+            echo "::notice::VERCEL_TOKEN is not configured; waiting for the Vercel Git integration to deploy this feature branch as a Preview; no production deployment is requested."
+          fi
+
+      - name: Verify public Pi metadata and FPO logo
+        env:
+          FPO_ISSUER_PUBLIC_KEY: ${{ steps.wallets.outputs.issuer }}
+        run: node scripts/pi-fpo/verify-metadata.mjs
+
+      - name: Issue or verify FPO on Pi Testnet
+        id: issue
+        env:
+          ISSUER_SECRET: ${{ secrets.ISSUER_SECRET }}
+          DISTRIBUTOR_SECRET: ${{ secrets.DISTRIBUTOR_SECRET }}
+        run: node scripts/pi-fpo/issue-token.mjs
+
+      - name: Deploy FPO SAC and official Pi subscription contract
+        env:
+          ISSUER_SECRET: ${{ secrets.ISSUER_SECRET }}
+          DISTRIBUTOR_SECRET: ${{ secrets.DISTRIBUTOR_SECRET }}
+          FPO_ISSUER_PUBLIC_KEY: ${{ steps.issue.outputs.FPO_ISSUER_PUBLIC_KEY }}
+        run: bash scripts/pi-fpo/deploy-official-contract.sh
+
+      - name: Save public Testnet deployment record on the feature branch
+        env:
+          FPO_ISSUER: ${{ steps.issue.outputs.FPO_ISSUER_PUBLIC_KEY }}
+          FPO_DISTRIBUTOR: ${{ steps.issue.outputs.FPO_DISTRIBUTOR_PUBLIC_KEY }}
+          FPO_SUPPLY: ${{ steps.issue.outputs.FPO_INITIAL_SUPPLY }}
+          FPO_DOMAIN: ${{ steps.issue.outputs.FPO_HOME_DOMAIN }}
+          FPO_SAC: ${{ env.FPO_SAC_CONTRACT_ID }}
+          FPO_SUBSCRIPTION: ${{ env.FPO_SUBSCRIPTION_CONTRACT_ID }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const record = {
+            network: 'Pi Testnet',
+            horizon: 'https://api.testnet.minepi.com',
+            sorobanRpc: 'https://rpc.testnet.minepi.com',
+            assetCode: 'FPO',
+            issuer: process.env.FPO_ISSUER,
+            distributor: process.env.FPO_DISTRIBUTOR,
+            initialSupply: process.env.FPO_SUPPLY,
+            homeDomain: process.env.FPO_DOMAIN,
+            sacContractId: process.env.FPO_SAC,
+            subscriptionContractId: process.env.FPO_SUBSCRIPTION,
+            subscriptionSource: 'https://github.com/PiNetwork/SmartContracts',
+            subscriptionSourceCommit: '74c48c6df57f21bd413ec84082dbb9b81ba4d3f1',
+            recordedAt: new Date().toISOString()
+          };
+          if (Object.values(record).some((value) => !value)) throw new Error('Deployment record is incomplete.');
+          writeFileSync('docs/FPO_TESTNET_DEPLOYMENT.json', JSON.stringify(record, null, 2) + '\n');
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/FPO_TESTNET_DEPLOYMENT.json
+          git commit -m "docs(pi-testnet): record FPO Testnet deployment"
+          git push origin feat/fpo-testnet-asset-soroban
