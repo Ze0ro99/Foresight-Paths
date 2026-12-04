@@ -39,10 +39,10 @@ jobs:
           set -euo pipefail
           cargo update --manifest-path .tmp/pi-smartcontracts/contracts/subscription/Cargo.toml -p ethnum --precise 1.5.3
           grep -A2 -m1 'name = "ethnum"' .tmp/pi-smartcontracts/Cargo.lock | grep -q 'version = "1.5.3"'
+      - name: Compile official subscription contract WASM required by upstream tests
+        run: cargo build --locked --release --target wasm32v1-none --manifest-path .tmp/pi-smartcontracts/contracts/subscription/Cargo.toml
       - name: Run official subscription contract tests
         run: cargo test --locked --manifest-path .tmp/pi-smartcontracts/contracts/subscription/Cargo.toml
-      - name: Compile the official subscription contract to WASM
-        run: cargo build --locked --release --target wasm32v1-none --manifest-path .tmp/pi-smartcontracts/contracts/subscription/Cargo.toml
       - name: Verify the subscription WASM artifact
         run: test -s .tmp/pi-smartcontracts/target/wasm32v1-none/release/subscription.wasm
 
