@@ -123,7 +123,16 @@ async function main() {
       throw new Error('Both issuer and distributor wallets must be activated on Pi Testnet.');
     }
 
-    trustlineTx = await submit(server, distributor, StellarSdk.Operation.changeTrust({ asset }));
+    // A prior interrupted run may already have created this zero-balance trustline.
+    // Detect it from the distributor account so retries do not submit a duplicate changeTrust.
+    const existingTrustline = distributorAccount.balances.find((balance) =>
+      balance.asset_type !== 'native' &&
+      balance.asset_code === TOKEN_CODE &&
+      balance.asset_issuer === issuer.publicKey()
+    );
+    if (!existingTrustline) {
+      trustlineTx = await submit(server, distributor, StellarSdk.Operation.changeTrust({ asset }));
+    }
     issuanceTx = await submit(server, issuer, StellarSdk.Operation.payment({
       destination: distributor.publicKey(),
       asset,
