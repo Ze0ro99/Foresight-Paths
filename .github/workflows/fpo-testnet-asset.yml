@@ -127,10 +127,10 @@ jobs:
           set -euo pipefail
           git pull --ff-only origin main
           npm run build
-          npm install --global vercel@latest
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+          npm install --global vercel@68.6.0
+          vercel pull --yes --environment=production
+          vercel build --prod
+          vercel deploy --prebuilt --prod
 
       - name: Verify public Pi metadata and FPO logo
         env:
