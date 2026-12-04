@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       home_domain:
-        description: Public production hostname, without scheme or path
+        description: Public Vercel Preview hostname for this Testnet branch, without scheme or path
         required: true
         type: string
       initial_supply:
@@ -25,19 +25,17 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       HOME_DOMAIN: ${{ inputs.home_domain }}
       INITIAL_SUPPLY: ${{ inputs.initial_supply }}
       EXPECTED_DISTRIBUTOR_PUBLIC_KEY: ${{ inputs.distributor_public_key }}
-      VERCEL_ORG_ID: team_F1QAXWYDoABSfuGxahv9FQOWN
-      VERCEL_PROJECT_ID: prj_99wBK3tnD8KlR4qpWqBdN1weyOAF
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: feat/fpo-testnet-asset-soroban
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -121,10 +119,10 @@ jobs:
           git add public/.well-known/pi.toml
           if ! git diff --cached --quiet; then
             git commit -m "chore(pi-testnet): publish FPO token metadata"
-            git push origin main
+            git push origin feat/fpo-testnet-asset-soroban
           fi
 
-      - name: Deploy metadata-enabled app to Vercel
+      - name: Deploy metadata-enabled app to Vercel Preview only
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
@@ -133,11 +131,11 @@ jobs:
           npm run build
           if [[ -n "${VERCEL_TOKEN:-}" ]]; then
             npm install --global vercel@68.6.0
-            vercel pull --yes --environment=production
-            vercel build --prod
-            vercel deploy --prebuilt --prod
+            vercel pull --yes --environment=preview
+            vercel build
+            vercel deploy --prebuilt
           else
-            echo "::notice::VERCEL_TOKEN is not configured; waiting for the Vercel Git integration to deploy the main-branch metadata commit."
+            echo "::notice::VERCEL_TOKEN is not configured; waiting for the Vercel Git integration to deploy this feature branch as a Preview; no production deployment is requested."
           fi
 
       - name: Verify public Pi metadata and FPO logo
@@ -159,7 +157,7 @@ jobs:
           FPO_ISSUER_PUBLIC_KEY: ${{ steps.issue.outputs.FPO_ISSUER_PUBLIC_KEY }}
         run: bash scripts/pi-fpo/deploy-official-contract.sh
 
-      - name: Save public Testnet deployment record
+      - name: Save public Testnet deployment record on the feature branch
         env:
           FPO_ISSUER: ${{ steps.issue.outputs.FPO_ISSUER_PUBLIC_KEY }}
           FPO_DISTRIBUTOR: ${{ steps.issue.outputs.FPO_DISTRIBUTOR_PUBLIC_KEY }}
