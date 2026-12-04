@@ -16,27 +16,11 @@ if [[ "${ACTUAL_COMMIT}" != "${UPSTREAM_COMMIT}" ]]; then
   exit 1
 fi
 
-# The pinned upstream lockfile currently selects ethnum 1.5.2, which fails to compile
-# with newer Rust standard libraries (E0512). Update only this compatible transitive
-# dependency to the fixed 1.5.3 release; keep the Pi source commit and all other locks pinned.
+# The pinned upstream lockfile selects ethnum 1.5.2, which fails with newer Rust
+# standard libraries (E0512). Update only this transitive dependency to fixed 1.5.3.
+# Pi contract source and its pinned commit remain unchanged.
 cargo update --manifest-path "${MANIFEST}" -p ethnum --precise 1.5.3
-grep -A2 -m1 '^name = "ethnum"
-
-WASM="${WORKDIR}/target/wasm32v1-none/release/subscription.wasm"
-if [[ ! -f "${WASM}" ]]; then
-  WASM="${WORKDIR}/target/wasm32-unknown-unknown/release/subscription.wasm"
-fi
-if [[ ! -s "${WASM}" ]]; then
-  echo "::error::The official subscription contract WASM was not produced."
-  exit 1
-fi
-
-WASM_SHA256="$(sha256sum "${WASM}" | awk '{print $1}')"
-echo "FPO_SUBSCRIPTION_WASM=${WASM}" >> "${GITHUB_ENV}"
-echo "FPO_SUBSCRIPTION_WASM_SHA256=${WASM_SHA256}" >> "${GITHUB_ENV}"
-echo "Built the official Pi subscription contract at ${ACTUAL_COMMIT}."
-echo "WASM SHA-256: ${WASM_SHA256}"
- "${WORKDIR}/Cargo.lock" | grep -q 'version = "1.5.3"'
+grep -A2 -m1 'name = "ethnum"' "${WORKDIR}/Cargo.lock" | grep -q 'version = "1.5.3"'
 
 cargo test --locked --manifest-path "${MANIFEST}"
 stellar contract build --manifest-path "${MANIFEST}" --optimize
