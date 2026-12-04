@@ -1,6 +1,8 @@
 # FPO Token and Pi Testnet Smart Contracts
 
-This implementation is Testnet-only. FPO is an experimental asset for development and testing; it is not Pi, has no Mainnet value, and carries no redemption, price, or investment promise.
+This implementation is Testnet-only. FPO is a separate experimental blockchain asset for development and testing; it is not Pi, has no Mainnet value, and carries no redemption, price, or investment promise.
+
+**Strict separation from the existing application:** FPO is not the application's existing Pi Mainnet points, user balances, loyalty/reward points, internal credits, or any existing app token/currency. The app's Mainnet points retain their current meaning and separate business logic; this FPO asset is only an isolated Pi Testnet token experiment. Do not rename, convert, bridge, map, debit, credit, award, or otherwise connect FPO to those points or Mainnet records. This workflow makes no changes to Mainnet user balances, points, rewards, payment logic, production database, or Production deployment.
 
 ## Architecture
 
@@ -31,13 +33,14 @@ Both wallets must be created and activated on Pi Testnet in Pi Wallet. They must
 
 ## Manual workflow inputs
 
-Run **FPO Pi Testnet Asset & Soroban Deployment** from `feat/fpo-testnet-asset-soroban` in GitHub Actions. The workflow rejects runs from `main` and any other branch.
+The workflow file must first be present on the repository's default branch for GitHub Actions to expose its manual dispatch UI. Then choose **FPO Pi Testnet Asset & Soroban Deployment** and set the run ref to `feat/fpo-testnet-asset-soroban`; its job-level guard rejects `main` and every other ref. It requires the exact scope confirmation `PI_TESTNET_FPO_ONLY` before any wallet secret is used.
 
+- `confirm_testnet_scope`: exact confirmation string `PI_TESTNET_FPO_ONLY`; this authorizes only the separate FPO Pi Testnet experiment, not Mainnet points or Production.
 - `home_domain`: the public HTTPS Preview hostname that serves this Foresight feature-branch deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
 - `initial_supply`: the exact FPO supply to issue, as a positive decimal with at most seven fractional digits. Stellar asset amounts use seven decimal places.
 - `distributor_public_key`: expected public address for the distributor secret. For this deployment, compare against the owner-supplied address `GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD`. The workflow derives the address from `DISTRIBUTOR_SECRET` and aborts if they do not match.
 
-The requested example initial supply is `10000000` (10 million FPO). This is a Testnet issuance input only; it does not establish price, value, or DEX liquidity.
+The requested example initial supply is `10000000` (10 million FPO). This is a Testnet issuance input only; it does not establish price, value, or DEX liquidity. It is not the app's Mainnet points supply and must not be copied into app points/reward settings.
 The workflow does not invent a supply, domain, liquidity ratio, or initial pool contribution. It does not require a Vercel CLI token when the repository is already connected to the Vercel project; public metadata verification is the release gate in either deployment mode.
 
 ## Automated sequence
@@ -82,6 +85,10 @@ The upstream SmartContracts repository includes the PiOS License. Review that li
 The CI lockfile adjustment is intentionally limited to `ethnum 1.5.3`, a compatible patch-level update fixing the `TryFromIntError` layout compilation regression in `ethnum 1.5.2`; the Pi subscription source and all other upstream contract code remain pinned to the documented commit. See the [ethnum 1.5.3 crate](https://docs.rs/ethnum/1.5.3/ethnum/) and the [Rust issue documenting the `E0512` regression](https://github.com/rust-lang/rust/issues/157363).
 
 
-## Production isolation guarantee
+## Mainnet points and Production isolation guarantee
+
+The existing app points/currency on Pi Mainnet are a separate product feature and remain untouched. FPO's Testnet issuer, distributor, trustline, supply, SAC, and subscription contract are isolated test artifacts; no Mainnet asset, wallet balance, Pi app points, rewards, user records, or Production environment is modified by this workflow. There is no points-to-FPO conversion or parity assumption.
+
+
 
 This workflow is restricted to `feat/fpo-testnet-asset-soroban`. It checks out, commits, pulls, and pushes only that branch. It does not write to `main`, does not call Vercel with `--prod`, and uses `vercel pull --environment=preview`, `vercel build`, and `vercel deploy --prebuilt` only. The optional `VERCEL_TOKEN` is a Preview deployment credential in this workflow, not a production-release trigger. Exporting this tested service into a separate production repository and configuring its production Vercel deployment must be a distinct, deliberate release process.
