@@ -41,12 +41,10 @@ jobs:
         env:
           ISSUER_SECRET: ${{ secrets.ISSUER_SECRET }}
           DISTRIBUTOR_SECRET: ${{ secrets.DISTRIBUTOR_SECRET }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set -euo pipefail
           [[ -n "$ISSUER_SECRET" ]] || { echo "::error::Missing ISSUER_SECRET; a separate activated Pi Testnet issuer wallet is required."; exit 1; }
           [[ -n "$DISTRIBUTOR_SECRET" ]] || { echo "::error::Missing DISTRIBUTOR_SECRET."; exit 1; }
-          [[ -n "$VERCEL_TOKEN" ]] || { echo "::error::Missing VERCEL_TOKEN."; exit 1; }
           node scripts/pi-fpo/validation.mjs
 
       - name: Install application and Stellar dependencies
@@ -127,10 +125,14 @@ jobs:
           set -euo pipefail
           git pull --ff-only origin main
           npm run build
-          npm install --global vercel@68.6.0
-          vercel pull --yes --environment=production
-          vercel build --prod
-          vercel deploy --prebuilt --prod
+          if [[ -n "${VERCEL_TOKEN:-}" ]]; then
+            npm install --global vercel@68.6.0
+            vercel pull --yes --environment=production
+            vercel build --prod
+            vercel deploy --prebuilt --prod
+          else
+            echo "::notice::VERCEL_TOKEN is not configured; waiting for the Vercel Git integration to deploy the main-branch metadata commit."
+          fi
 
       - name: Verify public Pi metadata and FPO logo
         env:
