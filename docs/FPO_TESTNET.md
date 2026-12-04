@@ -17,13 +17,13 @@ The SAC is the Soroban token interface for the FPO classic asset. The official s
 
 ## Required GitHub Actions secrets
 
-Configure these in **Settings → Secrets and variables → Actions** before running the workflow:
+Configure these in **Settings → Secrets and variables → Actions** before running the workflow. `VERCEL_TOKEN` is optional when the Vercel Git integration is connected to this repository's `main` branch:
 
 | Secret | Purpose |
 | --- | --- |
 | `DISTRIBUTOR_SECRET` | Separate Pi Testnet distributor wallet. Receives the initial FPO supply and pays deployment fees. |
 | `ISSUER_SECRET` | A different, dedicated Pi Testnet issuer wallet. This is required by Pi's two-wallet issuance process. |
-| `VERCEL_TOKEN` | Deploys the public `pi.toml` and logo to the Foresight production hostname. |
+| `VERCEL_TOKEN` | Optional. Enables a direct Vercel CLI deployment; when absent, the workflow relies on the connected Vercel Git integration and verifies the public production metadata before issuing FPO. |
 
 Never print, commit, upload, or expose wallet seeds or API tokens. The workflow fails during preflight if any required secret is absent; no blockchain transaction is attempted.
 
@@ -35,7 +35,7 @@ Run **FPO Pi Testnet Asset & Soroban Deployment** from the `main` branch in GitH
 
 - `home_domain`: the public HTTPS hostname that serves this Foresight deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
 - `initial_supply`: the exact FPO supply to issue, as a positive decimal with at most seven fractional digits. Stellar asset amounts use seven decimal places.
-The workflow does not invent a supply, domain, liquidity ratio, or initial pool contribution.
+The workflow does not invent a supply, domain, liquidity ratio, or initial pool contribution. It does not require a Vercel CLI token when the repository is already connected to the Vercel project; public metadata verification is the release gate in either deployment mode.
 
 ## Automated sequence
 
