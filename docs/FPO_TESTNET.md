@@ -42,8 +42,8 @@ The workflow does not invent a supply, domain, liquidity ratio, or initial pool 
 1. Validate secrets, the domain, the supply, and the Pi Testnet network before signing.
 2. Run the Foresight application lint, unit, type, Deno, and production-build checks.
 3. Clone the official Pi SmartContracts repository at the pinned commit, run its subscription contract tests, and build its optimized WASM.
-4. Derive only the public issuer/distributor addresses and publish `public/.well-known/pi.toml` on `main`, refusing to overwrite metadata for a different issuer.
-5. Deploy the metadata-enabled Foresight build to the configured Vercel production project, then verify that `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
+4. Derive only public issuer/distributor addresses and upsert the FPO section in `public/.well-known/pi.toml` on `main`, preserving other currency sections and refusing to replace an existing FPO issuer.
+5. Deploy the metadata-enabled Foresight build through the connected Vercel Git integration or the optional pinned Vercel CLI path, then wait until `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
 6. Set the issuer home domain, establish the distributor trustline, and issue the exact requested FPO supply. The script verifies the Horizon total supply and distributor balance; it resumes an interrupted zero-supply trustline state safely and refuses duplicate or inconsistent issuance.
 7. Deploy the FPO SAC and the official Pi subscription Soroban contract to Pi Testnet. The subscription contract is initialized with the issuer wallet as admin and the FPO SAC address as its token.
 8. Invoke the subscription contract's `version` method and persist public deployment identifiers and transaction references in `docs/FPO_TESTNET_DEPLOYMENT.json`.
@@ -55,7 +55,7 @@ The action does not publish private keys or secret values in logs, outputs, arti
 
 The token-creation workflow publishes the issuer's `home_domain` and the required public `pi.toml` metadata before issuing FPO. The Next.js response explicitly serves `/.well-known/pi.toml` as `text/plain` with short CDN caching. Pi's server must discover and accept the metadata before the token appears in Pi Wallet; a successful Horizon issuance is not proof of immediate listing.
 
-Pi's documented Testnet liquidity-pool flow is performed in Pi Wallet: ***Tokens → Liquidity Pools → My Pools**, then select Test-Pi and FPO. Pool creation requires the owner to choose and confirm the amount of Test-Pi and FPO to contribute. No pool is created automatically by this repository workflow because no liquidity amounts or initial pool ratio were provided. The DEX pool is not considered live until the Wallet UI confirms it. This repository workflow does not sign a liquidity-pool transaction or choose liquidity amounts on the owner's behalf.
+Pi's documented Testnet liquidity-pool flow is performed in Pi Wallet: **Tokens → Liquidity Pools → My Pools**, then select Test-Pi and FPO. Pool creation requires the owner to choose and confirm the amount of Test-Pi and FPO to contribute. No pool is created automatically by this repository workflow because no liquidity amounts or initial pool ratio were provided. The DEX pool is not considered live until the Wallet UI confirms it. This repository workflow does not sign a liquidity-pool transaction or choose liquidity amounts on the owner's behalf.
 
 Test-Pi is for testing only and has no monetary value. Pi Testnet may be reset; contracts, balances, and asset state must be re-verified after a reset.
 
