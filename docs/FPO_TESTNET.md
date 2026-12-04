@@ -1,0 +1,77 @@
+# FPO Token and Pi Testnet Smart Contracts
+
+This implementation is Testnet-only. FPO is an experimental asset for development and testing; it is not Pi, has no Mainnet value, and carries no redemption, price, or investment promise.
+
+## Architecture
+
+FPO is issued as a classic Stellar asset on Pi Testnet, following the official Pi token-creation instructions. Its Soroban interface is the deterministic Stellar Asset Contract (SAC) for that classic asset. The subscription contract is the unmodified official Pi subscription contract from `PiNetwork/SmartContracts`, pinned to commit `74c48c6df57f21bd413ec84082dbb9b81ba4d3f1`.
+
+- Asset code: `FPO`
+- Network passphrase: `Pi Testnet`
+- Horizon: `https://api.testnet.minepi.com`
+- Soroban RPC: `https://rpc.testnet.minepi.com`
+- Token logo: `public/brand/fpo-logo.webp`
+- Pi metadata path: `/.well-known/pi.toml`
+
+The SAC is the Soroban token interface for the FPO classic asset. The official subscription contract uses Soroban token allowance and `transfer_from` flows; it does not replace the Pi DEX asset or implement a separate ERC-20 token.
+
+## Required GitHub Actions secrets
+
+Configure these in **Settings → Secrets and variables → Actions** before running the workflow:
+
+| Secret | Purpose |
+| --- | --- |
+| `DISTRIBUTOR_SECRET` | Separate Pi Testnet distributor wallet. Receives the initial FPO supply and pays deployment fees. |
+| `ISSUER_SECRET` | A different, dedicated Pi Testnet issuer wallet. This is required by Pi's two-wallet issuance process. |
+| `VERCEL_TOKEN` | Deploys the public `pi.toml` and logo to the Foresight production hostname. |
+
+Never print, commit, upload, or expose wallet seeds or API tokens. The workflow fails during preflight if any required secret is absent; no blockchain transaction is attempted.
+
+Both wallets must be created and activated on Pi Testnet in Pi Wallet. They must be different accounts and must hold enough Test-Pi for the trustline, reserve, and transaction fees.
+
+## Manual workflow inputs
+
+Run **FPO Pi Testnet Asset & Soroban Deployment** from the `main` branch in GitHub Actions.
+
+- `home_domain`: the public HTTPS hostname that serves this Foresight deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
+- `initial_supply`: the exact FPO supply to issue, as a positive decimal with at most seven fractional digits. Stellar asset amounts use seven decimal places.
+The workflow does not invent a supply, domain, liquidity ratio, or initial pool contribution.
+
+## Automated sequence
+
+1. Validate secrets, the domain, the supply, and the Pi Testnet network before signing.
+2. Run the Foresight application lint, unit, type, Deno, and production-build checks.
+3. Clone the official Pi SmartContracts repository at the pinned commit, run its subscription contract tests, and build its optimized WASM.
+4. Derive only the public issuer/distributor addresses and publish `public/.well-known/pi.toml` on `main`, refusing to overwrite metadata for a different issuer.
+5. Deploy the metadata-enabled Foresight build to the configured Vercel production project, then verify that `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
+6. Set the issuer home domain, establish the distributor trustline, and issue the exact requested FPO supply. The script verifies the Horizon total supply and distributor balance; it resumes an interrupted zero-supply trustline state safely and refuses duplicate or inconsistent issuance.
+7. Deploy the FPO SAC and the official Pi subscription Soroban contract to Pi Testnet. The subscription contract is initialized with the issuer wallet as admin and the FPO SAC address as its token.
+8. Invoke the subscription contract's `version` method and persist public deployment identifiers and transaction references in `docs/FPO_TESTNET_DEPLOYMENT.json`.
+9. Keep issuer signing authority in secure custody; the workflow does not irreversibly disable issuer signing.
+
+The action does not publish private keys or secret values in logs, outputs, artifacts, or repository files.
+
+## Pi Wallet discovery and Pi DEX liquidity
+
+The token-creation workflow publishes the issuer's `home_domain` and the required public `pi.toml` metadata before issuing FPO. The Next.js response explicitly serves `/.well-known/pi.toml` as `text/plain` with short CDN caching. Pi's server must discover and accept the metadata before the token appears in Pi Wallet; a successful Horizon issuance is not proof of immediate listing.
+
+Pi's documented Testnet liquidity-pool flow is performed in Pi Wallet: ***Tokens → Liquidity Pools → My Pools**, then select Test-Pi and FPO. Pool creation requires the owner to choose and confirm the amount of Test-Pi and FPO to contribute. No pool is created automatically by this repository workflow because no liquidity amounts or initial pool ratio were provided. The DEX pool is not considered live until the Wallet UI confirms it. This repository workflow does not sign a liquidity-pool transaction or choose liquidity amounts on the owner's behalf.
+
+Test-Pi is for testing only and has no monetary value. Pi Testnet may be reset; contracts, balances, and asset state must be re-verified after a reset.
+
+## Operational recovery
+
+The issuance script is deliberately fail-closed. If Horizon already reports FPO but the total supply, distributor balance, or home domain differs from the requested values, it stops and asks for manual reconciliation rather than minting again. Keep `ISSUER_SECRET` in a dedicated secret store with strict access control. Do not disable issuer authority as part of this initial Testnet workflow.
+
+The deterministic subscription deployment salt is stable for this pinned integration. Do not change the upstream source commit or salt for a retry without reviewing the existing on-chain contract instance first.
+
+## Upstream references
+
+- [Pi Developer Documentation — Tokens](https://developers.minepi.com/docs/use-native-features/Tokens)
+- [Pi Developer Documentation](https://developers.minepi.com/docs)
+- [PiRC2 subscription RFC](https://github.com/PiNetwork/PiRC/tree/main/PiRC2)
+- [Official Pi SmartContracts repository](https://github.com/PiNetwork/SmartContracts)
+- [Stellar Asset Contract and Soroban documentation](https://developers.stellar.org/docs/build/smart-contracts)
+- [Pi DEX and AMM Testnet announcement](https://minepi.com/blog/dex-amm-token-creation/)
+
+The upstream SmartContracts repository includes the PiOS License. Review that license and the application's separate PiOS submission/licensing status before enabling this integration beyond Testnet experimentation.
