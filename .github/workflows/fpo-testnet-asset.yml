@@ -3,6 +3,11 @@ name: FPO Pi Testnet Asset and Soroban Deployment
 on:
   workflow_dispatch:
     inputs:
+      confirm_testnet_scope:
+        description: Type PI_TESTNET_FPO_ONLY to confirm this run issues only the separate FPO asset on Pi Testnet
+        required: true
+        type: string
+        default: 'PI_TESTNET_FPO_ONLY'
       home_domain:
         description: Public Vercel Preview hostname for this Testnet branch, without scheme or path
         required: true
@@ -41,6 +46,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Confirm strict Testnet FPO scope
+        env:
+          SCOPE_CONFIRMATION: ${{ inputs.confirm_testnet_scope }}
+        run: |
+          set -euo pipefail
+          [[ "$SCOPE_CONFIRMATION" == "PI_TESTNET_FPO_ONLY" ]] || { echo "::error::Scope confirmation mismatch. No transaction will be signed."; exit 1; }
+          [[ "$GITHUB_REF" == "refs/heads/feat/fpo-testnet-asset-soroban" ]] || { echo "::error::FPO issuance is permitted only from its isolated feature branch, never main."; exit 1; }
+          echo "Confirmed: separate FPO asset on Pi Testnet only; no Pi app points, Mainnet token balances, rewards, or Production deployment are modified."
 
       - name: Preflight secrets and token parameters
         env:
