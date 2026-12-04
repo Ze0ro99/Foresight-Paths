@@ -17,13 +17,13 @@ The SAC is the Soroban token interface for the FPO classic asset. The official s
 
 ## Required GitHub Actions secrets
 
-Configure these in **Settings → Secrets and variables → Actions** before running the workflow. `VERCEL_TOKEN` is optional when the Vercel Git integration is connected to this repository's `main` branch:
+Configure these in **Settings → Secrets and variables → Actions** before running the workflow. `VERCEL_TOKEN` is optional. The test workflow uses it only for Vercel Preview deployments, never Production:
 
 | Secret | Purpose |
 | --- | --- |
 | `DISTRIBUTOR_SECRET` | Separate Pi Testnet distributor wallet. Receives the initial FPO supply and pays deployment fees. |
 | `ISSUER_SECRET` | A different, dedicated Pi Testnet issuer wallet. This is required by Pi's two-wallet issuance process. |
-| `VERCEL_TOKEN` | Optional. Enables a direct Vercel CLI deployment; when absent, the workflow relies on the connected Vercel Git integration and verifies the public production metadata before issuing FPO. |
+| `VERCEL_TOKEN` | Optional. Enables a direct Vercel CLI Preview deployment for the test branch. It is never used with `--prod` and does not trigger Production deployment. |
 
 Never print, commit, upload, or expose wallet seeds or API tokens. The workflow fails during preflight if any required secret is absent; no blockchain transaction is attempted.
 
@@ -31,9 +31,9 @@ Both wallets must be created and activated on Pi Testnet in Pi Wallet. They must
 
 ## Manual workflow inputs
 
-Run **FPO Pi Testnet Asset & Soroban Deployment** from the `main` branch in GitHub Actions.
+Run **FPO Pi Testnet Asset & Soroban Deployment** from `feat/fpo-testnet-asset-soroban` in GitHub Actions. The workflow rejects runs from `main` and any other branch.
 
-- `home_domain`: the public HTTPS hostname that serves this Foresight deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
+- `home_domain`: the public HTTPS Preview hostname that serves this Foresight feature-branch deployment (hostname only, without `https://`, path, or port). The workflow uses it as the issuer home domain.
 - `initial_supply`: the exact FPO supply to issue, as a positive decimal with at most seven fractional digits. Stellar asset amounts use seven decimal places.
 - `distributor_public_key`: expected public address for the distributor secret. For this deployment, compare against the owner-supplied address `GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD`. The workflow derives the address from `DISTRIBUTOR_SECRET` and aborts if they do not match.
 
@@ -45,8 +45,8 @@ The workflow does not invent a supply, domain, liquidity ratio, or initial pool 
 1. Validate secrets, the domain, the supply, and the Pi Testnet network before signing.
 2. Run the Foresight application lint, unit, type, Deno, and production-build checks.
 3. Clone the official Pi SmartContracts repository at the pinned commit, update only its affected transitive `ethnum` lock entry from 1.5.2 to the fixed 1.5.3 patch release (the upstream contract source commit remains pinned), run its subscription contract tests, and build its optimized WASM. This avoids the Rust `E0512` compile failure in `ethnum 1.5.2` on newer toolchains.
-4. Derive only public issuer/distributor addresses and upsert the FPO section in `public/.well-known/pi.toml` on `main`, preserving other currency sections and refusing to replace an existing FPO issuer.
-5. Deploy the metadata-enabled Foresight build through the connected Vercel Git integration or the optional pinned Vercel CLI path, then wait until `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
+4. Derive only public issuer/distributor addresses and upsert the FPO section in `public/.well-known/pi.toml` on the feature branch, preserving other currency sections and refusing to replace an existing FPO issuer.
+5. Deploy the metadata-enabled Foresight build to Vercel Preview through the feature-branch Git integration or optional pinned Vercel CLI path, then wait until `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
 6. Set the issuer home domain, establish the distributor trustline, and issue the exact requested FPO supply. The script verifies the Horizon total supply and distributor balance; it resumes an interrupted zero-supply trustline state safely and refuses duplicate or inconsistent issuance.
 7. Deploy the FPO SAC and the official Pi subscription Soroban contract to Pi Testnet. The subscription contract is initialized with the issuer wallet as admin and the FPO SAC address as its token.
 8. Invoke the subscription contract's `version` method and persist public deployment identifiers and transaction references in `docs/FPO_TESTNET_DEPLOYMENT.json`.
@@ -56,7 +56,7 @@ The action does not publish private keys or secret values in logs, outputs, arti
 
 ## Pi Wallet discovery and Pi DEX liquidity
 
-The token-creation workflow publishes the issuer's `home_domain` and the required public `pi.toml` metadata before issuing FPO. The Next.js response explicitly serves `/.well-known/pi.toml` as `text/plain` with short CDN caching. Pi's server must discover and accept the metadata before the token appears in Pi Wallet; a successful Horizon issuance is not proof of immediate listing.
+The token-creation workflow publishes the issuer's `home_domain` and the required public `pi.toml` metadata before issuing FPO. The Preview deployment's Next.js response explicitly serves `/.well-known/pi.toml` as `text/plain` with short CDN caching. Pi's server must discover and accept the metadata before the token appears in Pi Wallet; a successful Horizon issuance is not proof of immediate listing.
 
 Pi's documented Testnet liquidity-pool flow is performed in Pi Wallet: **Tokens → Liquidity Pools → My Pools**, then select Test-Pi and FPO. Pool creation requires the owner to choose and confirm the amount of Test-Pi and FPO to contribute. No pool is created automatically by this repository workflow because no liquidity amounts or initial pool ratio were provided. The DEX pool is not considered live until the Wallet UI confirms it. This repository workflow does not sign a liquidity-pool transaction or choose liquidity amounts on the owner's behalf.
 
@@ -80,3 +80,8 @@ The deterministic subscription deployment salt is stable for this pinned integra
 The upstream SmartContracts repository includes the PiOS License. Review that license and the application's separate PiOS submission/licensing status before enabling this integration beyond Testnet experimentation.
 
 The CI lockfile adjustment is intentionally limited to `ethnum 1.5.3`, a compatible patch-level update fixing the `TryFromIntError` layout compilation regression in `ethnum 1.5.2`; the Pi subscription source and all other upstream contract code remain pinned to the documented commit. See the [ethnum 1.5.3 crate](https://docs.rs/ethnum/1.5.3/ethnum/) and the [Rust issue documenting the `E0512` regression](https://github.com/rust-lang/rust/issues/157363).
+
+
+## Production isolation guarantee
+
+This workflow is restricted to `feat/fpo-testnet-asset-soroban`. It checks out, commits, pulls, and pushes only that branch. It does not write to `main`, does not call Vercel with `--prod`, and uses `vercel pull --environment=preview`, `vercel build`, and `vercel deploy --prebuilt` only. The optional `VERCEL_TOKEN` is a Preview deployment credential in this workflow, not a production-release trigger. Exporting this tested service into a separate production repository and configuring its production Vercel deployment must be a distinct, deliberate release process.
