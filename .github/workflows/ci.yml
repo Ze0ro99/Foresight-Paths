@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/v1-testnet-direct-mode-rebased, feat/agent-operations-workbench-testnet, feat/pi-appstudio-auth-validation]
   push:
-    branches: [main]
+    branches: [main, feat/fpo-testnet-asset-soroban]
 
 permissions:
   contents: read
