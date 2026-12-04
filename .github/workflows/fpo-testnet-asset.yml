@@ -8,7 +8,11 @@ on:
         required: true
         type: string
       initial_supply:
-        description: Positive FPO supply, up to seven decimal places
+        description: Positive FPO supply, up to seven decimal places (example: 10000000)
+        required: true
+        type: string
+      distributor_public_key:
+        description: Expected Pi Testnet distributor public address; must match DISTRIBUTOR_SECRET
         required: true
         type: string
 
@@ -27,6 +31,7 @@ jobs:
     env:
       HOME_DOMAIN: ${{ inputs.home_domain }}
       INITIAL_SUPPLY: ${{ inputs.initial_supply }}
+      EXPECTED_DISTRIBUTOR_PUBLIC_KEY: ${{ inputs.distributor_public_key }}
       VERCEL_ORG_ID: team_F1QAXWYDoABSfuGxahv9FQOWN
       VERCEL_PROJECT_ID: prj_99wBK3tnD8KlR4qpWqBdN1weyOAF
     steps:
@@ -84,6 +89,13 @@ jobs:
           import * as S from '@stellar/stellar-sdk';
           const issuer = S.Keypair.fromSecret(process.env.ISSUER_SECRET);
           const distributor = S.Keypair.fromSecret(process.env.DISTRIBUTOR_SECRET);
+          const expectedDistributor = process.env.EXPECTED_DISTRIBUTOR_PUBLIC_KEY?.trim();
+          if (!expectedDistributor || !S.StrKey.isValidEd25519PublicKey(expectedDistributor)) {
+            throw new Error('Expected distributor address must be a valid public Stellar/Pi address.');
+          }
+          if (distributor.publicKey() !== expectedDistributor) {
+            throw new Error('DISTRIBUTOR_SECRET does not match the supplied distributor public address. Refusing to proceed.');
+          }
           if (issuer.publicKey() === distributor.publicKey()) throw new Error('Issuer and distributor must be separate wallets.');
           console.log('issuer=' + issuer.publicKey());
           console.log('distributor=' + distributor.publicKey());
