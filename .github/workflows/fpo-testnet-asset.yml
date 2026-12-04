@@ -11,10 +11,12 @@ on:
         description: Positive FPO supply, up to seven decimal places (example: 10000000)
         required: true
         type: string
+        default: '10000000'
       distributor_public_key:
         description: Expected Pi Testnet distributor public address; must match DISTRIBUTOR_SECRET
         required: true
         type: string
+        default: 'GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD'
 
 permissions:
   contents: write
