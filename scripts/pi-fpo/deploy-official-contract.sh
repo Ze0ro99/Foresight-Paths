@@ -16,7 +16,7 @@ DISTRIBUTOR_PUBLIC_KEY="$(node --input-type=module -e "import * as S from '@stel
 [[ "${ISSUER_PUBLIC_KEY}" == "${FPO_ISSUER_PUBLIC_KEY}" ]] || { echo "::error::ISSUER_SECRET does not match FPO issuer."; exit 1; }
 [[ "${ISSUER_PUBLIC_KEY}" != "${DISTRIBUTOR_PUBLIC_KEY}" ]] || { echo "::error::Issuer and distributor must be different wallets."; exit 1; }
 
-SAC_ID="$(stellar contract id asset --asset "${ASSET}" --rpc-url "${RPC_URL}" --network-passphrase "${NETWORK_PASSPHRASe}" | grep -Eo 'C[A-Z2-7]{55}' | tail -n1)"
+SAC_ID="$(stellar contract id asset --asset "${ASSET}" --rpc-url "${RPC_URL}" --network-passphrase "${NETWORK_PASSPHRASE}" | grep -Eo 'C[A-Z2-7]{55}' | tail -n1)"
 [[ -n "${SAC_ID}" ]] || { echo "::error::Unable to derive FPO SAC address."; exit 1; }
 
 if ! stellar contract invoke --id "${SAC_ID}" --source-account "${DISTRIBUTOR_SECRET}" --rpc-url "${RPC_URL}" --network-passphrase "${NETWORK_PASSPHRASE}" -- name >/dev/null 2>&1; then
