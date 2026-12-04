@@ -22,6 +22,8 @@ fi
 cargo update --manifest-path "${MANIFEST}" -p ethnum --precise 1.5.3
 grep -A2 -m1 'name = "ethnum"' "${WORKDIR}/Cargo.lock" | grep -q 'version = "1.5.3"'
 
+# Upstream unit tests import the compiled contract WASM from target/wasm32v1-none/release.
+cargo build --locked --release --target wasm32v1-none --manifest-path "${MANIFEST}"
 cargo test --locked --manifest-path "${MANIFEST}"
 stellar contract build --manifest-path "${MANIFEST}" --optimize
 
