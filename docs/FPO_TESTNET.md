@@ -41,7 +41,7 @@ The workflow does not invent a supply, domain, liquidity ratio, or initial pool 
 
 1. Validate secrets, the domain, the supply, and the Pi Testnet network before signing.
 2. Run the Foresight application lint, unit, type, Deno, and production-build checks.
-3. Clone the official Pi SmartContracts repository at the pinned commit, run its subscription contract tests, and build its optimized WASM.
+3. Clone the official Pi SmartContracts repository at the pinned commit, update only its affected transitive `ethnum` lock entry from 1.5.2 to the fixed 1.5.3 patch release (the upstream contract source commit remains pinned), run its subscription contract tests, and build its optimized WASM. This avoids the Rust `E0512` compile failure in `ethnum 1.5.2` on newer toolchains.
 4. Derive only public issuer/distributor addresses and upsert the FPO section in `public/.well-known/pi.toml` on `main`, preserving other currency sections and refusing to replace an existing FPO issuer.
 5. Deploy the metadata-enabled Foresight build through the connected Vercel Git integration or the optional pinned Vercel CLI path, then wait until `pi.toml` is publicly served as `text/plain` and the logo is reachable over HTTPS.
 6. Set the issuer home domain, establish the distributor trustline, and issue the exact requested FPO supply. The script verifies the Horizon total supply and distributor balance; it resumes an interrupted zero-supply trustline state safely and refuses duplicate or inconsistent issuance.
@@ -75,3 +75,5 @@ The deterministic subscription deployment salt is stable for this pinned integra
 - [Pi DEX and AMM Testnet announcement](https://minepi.com/blog/dex-amm-token-creation/)
 
 The upstream SmartContracts repository includes the PiOS License. Review that license and the application's separate PiOS submission/licensing status before enabling this integration beyond Testnet experimentation.
+
+The CI lockfile adjustment is intentionally limited to `ethnum 1.5.3`, a compatible patch-level update fixing the `TryFromIntError` layout compilation regression in `ethnum 1.5.2`; the Pi subscription source and all other upstream contract code remain pinned to the documented commit. See the [ethnum 1.5.3 crate](https://docs.rs/ethnum/1.5.3/ethnum/) and the [Rust issue documenting the `E0512` regression](https://github.com/rust-lang/rust/issues/157363).
