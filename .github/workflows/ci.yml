@@ -16,7 +16,7 @@ concurrency:
 jobs:
   pi-subscription-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout Foresight Paths
         uses: actions/checkout@v4
@@ -45,6 +45,20 @@ jobs:
         run: cargo test --locked --manifest-path .tmp/pi-smartcontracts/contracts/subscription/Cargo.toml
       - name: Verify the subscription WASM artifact
         run: test -s .tmp/pi-smartcontracts/target/wasm32v1-none/release/subscription.wasm
+      - name: Install Stellar CLI for read-only Pi Testnet contract verification
+        run: cargo install --locked stellar-cli --features opt
+      - name: Verify the deployed Pi Testnet subscription contract without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.stellar/network"
+          cat > "$HOME/.stellar/network/pi-testnet.toml" <<'TOML'
+          rpc_url = "https://rpc.testnet.minepi.com"
+          network_passphrase = "Pi Testnet"
+          TOML
+          RESULT="$(stellar contract invoke --id CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV --network pi-testnet -- version)"
+          echo "$RESULT"
+          grep -Eq '(^|[^0-9])3([^0-9]|$)' <<< "$RESULT" || { echo "::error::Unexpected official Pi Testnet subscription contract version."; exit 1; }
 
   validate:
     runs-on: ubuntu-latest
