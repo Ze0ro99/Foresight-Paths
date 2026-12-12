@@ -1,0 +1,120 @@
+name: Publish Pi Testnet Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pi-testnet-release-v1
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the exact CI-tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Verify main has not moved since CI
+        id: source
+        shell: bash
+        env:
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin refs/heads/main
+          ACTUAL_SHA="$(git rev-parse FETCH_HEAD)"
+          if [[ "$ACTUAL_SHA" != "$TARGET_SHA" ]]; then
+            echo "::notice::Skipping stale release. main=$ACTUAL_SHA; CI commit=$TARGET_SHA."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release version
+        id: version
+        if: steps.source.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          [[ "$VERSION" == "1.0.1" ]] || { echo "::notice::No v1.0.1 release requested (package version is $VERSION)."; exit 0; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        if: steps.version.outputs.version == '1.0.1'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install exact locked dependencies
+        if: steps.version.outputs.version == '1.0.1'
+        run: npm ci --no-audit --no-fund
+
+      - name: Re-run release quality gates
+        if: steps.version.outputs.version == '1.0.1'
+        run: |
+          set -euo pipefail
+          npm run lint
+          npm test
+          npx tsc --noEmit
+          npm run build
+
+      - name: Package source, build output, and release manifest
+        if: steps.version.outputs.version == '1.0.1'
+        shell: bash
+        env:
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=zip --prefix="Foresight-Paths-v${VERSION}/" "$TARGET_SHA" -o "dist/testnet-v${VERSION}-source.zip"
+          zip -qr "dist/testnet-v${VERSION}-build-output.zip" .next public package.json package-lock.json next.config.* 2>/dev/null || zip -qr "dist/testnet-v${VERSION}-build-output.zip" .next public package.json package-lock.json
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const manifest = {
+            name: 'Foresight Paths',
+            version: pkg.version,
+            releaseChannel: 'Pi Testnet',
+            network: 'Pi Testnet',
+            piCoreProtocol: 28,
+            piJavaScriptSdkApi: '2.0',
+            appUrl: 'https://foresight-paths-observatory.vercel.app',
+            repository: 'https://github.com/Ze0ro99/Foresight-Paths',
+            commit: process.env.TARGET_SHA,
+            builtAt: new Date().toISOString(),
+            notes: 'Build output archive is for inspection; use the Vercel deployment for the hosted application.'
+          };
+          writeFileSync('dist/testnet-v' + pkg.version + '-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+          cp docs/TESTNET_RELEASE_v1.0.1.md dist/RELEASE_NOTES.md
+
+      - name: Publish GitHub Release and immutable tag
+        if: steps.version.outputs.version == '1.0.1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.1
+          target_commitish: ${{ github.event.workflow_run.head_sha }}
+          name: Foresight Paths v1.0.1 — Pi Testnet
+          body_path: docs/TESTNET_RELEASE_v1.0.1.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: |
+            dist/testnet-v1.0.1-source.zip
+            dist/testnet-v1.0.1-build-output.zip
+            dist/testnet-v1.0.1-manifest.json
+            dist/RELEASE_NOTES.md
