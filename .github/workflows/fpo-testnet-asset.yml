@@ -217,8 +217,17 @@ jobs:
           git push origin feat/fpo-testnet-asset-soroban
 
   guarded_skip:
-    if: github.event_name == 'push' || github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban' || inputs.confirm_asset_issuance != true
+    if: github.event_name == 'push' || github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban'
     runs-on: ubuntu-latest
     steps:
       - name: Confirm no Testnet asset was issued
-        run: echo "No FPO asset or contract transaction was submitted. Explicit approval and the isolated Testnet feature branch are both required."
+        run: echo "No FPO asset or contract transaction was submitted. This push is not an approved Testnet issuance run."
+
+  unapproved_dispatch:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require explicit asset-issuance approval
+        run: |
+          echo "No FPO asset or contract transaction was submitted."
+          echo "Set confirm_asset_issuance=true only after the issuer, distributor, and initial supply are approved."
