@@ -154,6 +154,31 @@ export function buildAgentRunSummary(templateKey, dataset = {}, options = {}) {
         : ["Connect a licensed price feed and reliable history for each asset.", "Use multiple scenarios and uncertainty intervals once data is complete, never a guaranteed forecast."];
       break;
 
+    case "pi-testnet-observer": {
+      relevantSources = sourceCoverage.filter((source) => source.key === "pi-testnet-horizon");
+      expected = ["pi-testnet-horizon"];
+      if (telemetry && telemetry.status === "connected") {
+        status = "ok";
+        dataCount = 1;
+        summaryEn = "Pi Testnet Horizon is responding. Latest ledger sequence: " + String(telemetry.sequence) + ". This observer is read-only.";
+        summaryAr = "يستجيب Pi Testnet Horizon. تسلسل آخر دفتر: " + String(telemetry.sequence) + ". هذه المراقبة للقراءة فقط.";
+        findings = [{
+          title: locale === "ar" ? "آخر دفتر في Pi Testnet" : "Latest Pi Testnet ledger",
+          detail: "#" + String(telemetry.sequence) + " · base fee " + String(telemetry.baseFeeStroops) + " stroops",
+          evidenceClass: "network_observation",
+          sourceUrl: "https://api.testnet.minepi.com/ledgers",
+          observedAt: telemetry.closedAt || observedAt,
+        }];
+      } else {
+        summaryEn = "Pi Testnet Horizon could not be reached. Ledger and fee telemetry are unavailable for this run.";
+        summaryAr = "تعذر الوصول إلى Pi Testnet Horizon. بيانات الدفتر والرسوم غير متاحة في هذه الجولة.";
+      }
+      recommendations = locale === "ar"
+        ? ["أعد المحاولة لاحقًا عند توفر Horizon.", "لا توقّع معاملات أو ترسل تحويلات من وكيل المراقبة."]
+        : ["Retry later when Horizon is available.", "Do not sign transactions or submit transfers from an observer agent."];
+      break;
+    }
+
     case "space-anomaly-observer": {
       relevantNews = news.filter((item) =>
         item.category === "science" && item.metadata?.source_key === "nasa-cneos-fireballs",
