@@ -30,7 +30,7 @@ The CI pipeline compiles and tests the pinned official Pi subscription contract 
 
 ## Safety boundary
 
-The Testnet simulation gate is bound to the exact Supabase project host mlrbbnjoczpfmbgewgrm.supabase.co. If PI_NETWORK is set, it must equal Pi Testnet. Payment execution, payment-intent ledger, paid entitlements, Mainnet approval, and PFO marketplace settlement must remain disabled.
+The Testnet simulation gate requires the exact Supabase project host mlrbbnjoczpfmbgewgrm.supabase.co, PI_NETWORK=Pi Testnet, and PI_DIRECT_TESTNET_ENABLED=true. Payment execution, payment-intent ledger, paid entitlements, Mainnet approval, and PFO marketplace settlement must remain disabled.
 
 The Testnet workbench may persist sandbox records in the Testnet database, but must not submit blockchain transactions, charge Pi, transfer balances, mint tokens, grant paid entitlements, or execute external actions.
 
