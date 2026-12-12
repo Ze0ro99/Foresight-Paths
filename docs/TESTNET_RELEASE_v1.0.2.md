@@ -3,7 +3,7 @@
 **Release channel:** Pi Testnet only  
 **Application version:** 1.0.2  
 **Pi JavaScript SDK API:** 2.0  
-**Pi Core Protocol target:** 28  
+**Pi Core Protocol target:** 30  
 **Testnet application:** https://foresight-paths-observatory.vercel.app  
 **PiNet listing:** https://fpo1660.pinet.com  
 **Repository:** https://github.com/Ze0ro99/Foresight-Paths
