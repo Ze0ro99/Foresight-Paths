@@ -8,6 +8,11 @@ on:
         required: true
         type: string
         default: 'PI_TESTNET_FPO_ONLY'
+      confirm_asset_issuance:
+        description: Explicitly authorize issuance/deployment of the separate FPO Testnet asset and contracts
+        required: true
+        type: boolean
+        default: false
       home_domain:
         description: Public Vercel Preview hostname for this Testnet branch, without scheme or path
         required: true
@@ -16,7 +21,6 @@ on:
         description: Positive FPO supply, up to seven decimal places (example: 10000000)
         required: true
         type: string
-        default: '10000000'
       distributor_public_key:
         description: Expected Pi Testnet distributor public address; must match DISTRIBUTOR_SECRET
         required: true
@@ -32,7 +36,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban'
+    if: github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance == true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -53,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SCOPE_CONFIRMATION" == "PI_TESTNET_FPO_ONLY" ]] || { echo "::error::Scope confirmation mismatch. No transaction will be signed."; exit 1; }
+          [[ "${{ inputs.confirm_asset_issuance }}" == "true" ]] || { echo "::error::Explicit asset-issuance approval is required. No transaction will be signed."; exit 1; }
           [[ "$GITHUB_REF" == "refs/heads/feat/fpo-testnet-asset-soroban" ]] || { echo "::error::FPO issuance is permitted only from its isolated feature branch, never main."; exit 1; }
           echo "Confirmed: separate FPO asset on Pi Testnet only; no Pi app points, Mainnet token balances, rewards, or Production deployment are modified."
 
@@ -208,3 +213,10 @@ jobs:
           git add docs/FPO_TESTNET_DEPLOYMENT.json
           git commit -m "docs(pi-testnet): record FPO Testnet deployment"
           git push origin feat/fpo-testnet-asset-soroban
+
+  guarded_skip:
+    if: github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban' || inputs.confirm_asset_issuance != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm no Testnet asset was issued
+        run: echo "No FPO asset or contract transaction was submitted. Explicit approval and the isolated Testnet feature branch are both required."
