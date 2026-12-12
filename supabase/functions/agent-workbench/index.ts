@@ -69,7 +69,8 @@ function isTestnetSimulationMode() {
   }
   const piNetwork = Deno.env.get("PI_NETWORK");
   return projectHost === "mlrbbnjoczpfmbgewgrm.supabase.co"
-    && (!piNetwork || piNetwork === "Pi Testnet")
+    && piNetwork === "Pi Testnet"
+    && Deno.env.get("PI_DIRECT_TESTNET_ENABLED") === "true"
     && Deno.env.get("PI_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PI_PAYMENT_INTENT_LEDGER_READY") !== "true"
     && Deno.env.get("PI_ENTITLEMENT_LEDGER_ENABLED") !== "true"
