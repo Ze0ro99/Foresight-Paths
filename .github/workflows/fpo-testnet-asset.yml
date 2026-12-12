@@ -13,8 +13,8 @@ on:
       confirm_asset_issuance:
         description: Explicitly authorize issuance/deployment of the separate FPO Testnet asset and contracts
         required: true
-        type: boolean
-        default: false
+        type: string
+        default: 'NO'
       home_domain:
         description: Public Vercel Preview hostname for this Testnet branch, without scheme or path
         required: true
@@ -38,7 +38,8 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance == true
+    needs: guard
+    if: needs.guard.outputs.authorized == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -59,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SCOPE_CONFIRMATION" == "PI_TESTNET_FPO_ONLY" ]] || { echo "::error::Scope confirmation mismatch. No transaction will be signed."; exit 1; }
-          [[ "${{ inputs.confirm_asset_issuance }}" == "true" ]] || { echo "::error::Explicit asset-issuance approval is required. No transaction will be signed."; exit 1; }
+          [[ "${{ inputs.confirm_asset_issuance }}" == "ISSUE_FPO_TESTNET" ]] || { echo "::error::Explicit asset-issuance approval is required. No transaction will be signed."; exit 1; }
           [[ "$GITHUB_REF" == "refs/heads/feat/fpo-testnet-asset-soroban" ]] || { echo "::error::FPO issuance is permitted only from its isolated feature branch, never main."; exit 1; }
           echo "Confirmed: separate FPO asset on Pi Testnet only; no Pi app points, Mainnet token balances, rewards, or Production deployment are modified."
 
@@ -216,18 +217,26 @@ jobs:
           git commit -m "docs(pi-testnet): record FPO Testnet deployment"
           git push origin feat/fpo-testnet-asset-soroban
 
-  guarded_skip:
-    if: github.event_name == 'push' || github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban'
+  guard:
     runs-on: ubuntu-latest
+    outputs:
+      authorized: ${{ steps.scope.outputs.authorized }}
     steps:
-      - name: Confirm no Testnet asset was issued
-        run: echo "No FPO asset or contract transaction was submitted. This push is not an approved Testnet issuance run."
-
-  unapproved_dispatch:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance != true
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require explicit asset-issuance approval
+      - name: Require explicit Testnet scope and issuance approval
+        id: scope
+        env:
+          SCOPE_CONFIRMATION: ${{ inputs.confirm_testnet_scope }}
+          ASSET_ISSUANCE: ${{ inputs.confirm_asset_issuance }}
+        shell: bash
         run: |
-          echo "No FPO asset or contract transaction was submitted."
-          echo "Set confirm_asset_issuance=true only after the issuer, distributor, and initial supply are approved."
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" \
+            && "$GITHUB_REF" == "refs/heads/feat/fpo-testnet-asset-soroban" \
+            && "$SCOPE_CONFIRMATION" == "PI_TESTNET_FPO_ONLY" \
+            && "$ASSET_ISSUANCE" == "ISSUE_FPO_TESTNET" ]]; then
+            echo "authorized=true" >> "$GITHUB_OUTPUT"
+            echo "Explicit Testnet-only issuance authorization received."
+          else
+            echo "authorized=false" >> "$GITHUB_OUTPUT"
+            echo "No asset transaction authorized; this run is a safe no-op."
+          fi
