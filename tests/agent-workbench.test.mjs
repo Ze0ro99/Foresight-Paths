@@ -80,7 +80,7 @@ test("space/anomaly reports are not promoted into extraordinary claims", () => {
   }, { observedAt, locale: "en" });
 
   assert.equal(result.status, "partial");
-  assert.match(result.summary, /unverified/i);
+  assert.match(result.summary, /not UAP determinations|not evidence of extraterrestrial origin/i);
   assert.equal(result.findings[0].evidenceClass, "unverified");
 });
 
