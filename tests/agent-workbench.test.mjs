@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAgentRunSummary } from "../supabase/functions/agent-workbench/workbench.mjs";
+import { buildAgentRunSummary, isTestnetReadOnlyAgentTemplate } from "../supabase/functions/agent-workbench/workbench.mjs";
 
 const observedAt = "2026-11-25T14:30:00.000Z";
 
@@ -133,3 +133,26 @@ test("cyber agent includes source-attributed CISA KEV records without claiming u
   assert.equal(result.entitlementsGranted, 0);
 });
 
+
+test("Testnet enables only bounded read-only demo/prototype templates", () => {
+  assert.equal(isTestnetReadOnlyAgentTemplate({
+    testnet_enabled: true, mainnet_enabled: false,
+    capability_level: "prototype", requires_external_credentials: false,
+  }), true);
+  assert.equal(isTestnetReadOnlyAgentTemplate({
+    testnet_enabled: true, mainnet_enabled: false,
+    capability_level: "demo", requires_external_credentials: false,
+  }), true);
+  assert.equal(isTestnetReadOnlyAgentTemplate({
+    testnet_enabled: false, mainnet_enabled: true,
+    capability_level: "prototype", requires_external_credentials: false,
+  }), false);
+  assert.equal(isTestnetReadOnlyAgentTemplate({
+    testnet_enabled: true, mainnet_enabled: false,
+    capability_level: "planned", requires_external_credentials: false,
+  }), false);
+  assert.equal(isTestnetReadOnlyAgentTemplate({
+    testnet_enabled: true, mainnet_enabled: false,
+    capability_level: "prototype", requires_external_credentials: true,
+  }), false);
+});
