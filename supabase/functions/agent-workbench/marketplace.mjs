@@ -1,9 +1,10 @@
 const ALLOWED_KEYS = new Set(['execution_mode','capabilities','input_types','output_types','data_sources']);
-const ALLOWED_CAPABILITIES = new Set(['read_news','read_hazards','read_cisa_kev','read_pi_horizon','local_analysis','report_generation']);
+const ALLOWED_CAPABILITIES = new Set(['read_news','read_hazards','read_cisa_kev','local_analysis','report_generation']);
 const ALLOWED_INPUTS = new Set(['topic','region','time_window','public_url','project_context']);
 const ALLOWED_OUTPUTS = new Set(['plain_report','risk_summary','map_signals','source_list','recommendations']);
-const ALLOWED_SOURCES = new Set(['GDELT_DOC','USGS','NASA_EONET','CISA_KEV','PI_TESTNET_HORIZON']);
+const ALLOWED_SOURCES = new Set(['GDELT_DOC','USGS','NASA_EONET','CISA_KEV','WHO_DON','NASA_CNEOS_FIREBALLS']);
 const MAX_INT64 = 9223372036854775807n;
+const MAX_SAFE_PFOS = 9007199254740991n;
 
 function normalizeEnumArray(value, allowed, required = false) {
   if (!Array.isArray(value) || value.length > 8 || (required && value.length === 0)) return null;
@@ -82,3 +83,37 @@ export const MARKETPLACE_BILLING_PERIODS = Object.freeze(['per_run','weekly','mo
 export const MARKETPLACE_LICENSES = Object.freeze([
   'rental_access_only','personal_use_rental','commercial_use_rental',
 ]);
+
+export function parsePfos(value) {
+  if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,18})$/.test(value)) return null;
+  try {
+    const amount = BigInt(value);
+    return amount > 0n && amount <= MAX_SAFE_PFOS ? amount.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatPfosAsFpo(value) {
+  const parsed = parsePfos(value);
+  if (parsed === null) return null;
+  const amount = BigInt(parsed);
+  const whole = amount / 10000n;
+  const remainder = amount % 10000n;
+  if (remainder === 0n) return whole.toString();
+  return whole.toString() + '.' + remainder.toString().padStart(4, '0').replace(/0+$/, '');
+}
+
+export function parseCreatorShareBps(value) {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) return null;
+  return value * 100;
+}
+
+
+/**
+ * PFO settlement is a financial capability and must remain opt-in.
+ * Missing, malformed, or differently cased values are fail-closed.
+ */
+export function isPfoMarketplaceSettlementEnabled(value) {
+  return value === 'true';
+}
