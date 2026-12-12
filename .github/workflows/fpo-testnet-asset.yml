@@ -20,7 +20,7 @@ on:
         required: true
         type: string
       initial_supply:
-        description: Positive FPO supply, up to seven decimal places (example: 10000000)
+        description: "Positive FPO supply, up to seven decimal places (example: 10000000)"
         required: true
         type: string
       distributor_public_key:
