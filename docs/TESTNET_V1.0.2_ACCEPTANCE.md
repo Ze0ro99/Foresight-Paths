@@ -25,7 +25,7 @@ Application commit: faefd272c823811502f78a9404d8c55e69832cdc
 
 ## Testnet-only execution boundary
 
-Testnet simulation mode is selected only for the exact Testnet Supabase project host mlrbbnjoczpfmbgewgrm.supabase.co. If PI_NETWORK is set, it must equal Pi Testnet. Payment, payment-intent ledger, entitlement, Mainnet-approval, and PFO-settlement flags must remain disabled.
+Testnet simulation mode is selected only for the exact Testnet Supabase project host mlrbbnjoczpfmbgewgrm.supabase.co with PI_NETWORK=Pi Testnet and PI_DIRECT_TESTNET_ENABLED=true. Payment, payment-intent ledger, entitlement, Mainnet-approval, and PFO-settlement flags must remain disabled.
 
 The Testnet workbench may save sandbox records (agents, simulation runs, proposals/votes, previews and creator drafts) in the Testnet database. It must not submit blockchain transactions, charge Pi, transfer balances, mint tokens, grant paid entitlements, or execute external actions.
 
