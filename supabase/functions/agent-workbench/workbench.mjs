@@ -19,6 +19,24 @@ function safeUrl(value) {
   }
 }
 
+export function isMainnetReadOnlyAgentTemplate(template) {
+  return Boolean(
+    template
+    && template.mainnet_enabled === true
+    && ["prototype", "demo"].includes(template.capability_level)
+    && template.requires_external_credentials === false
+  );
+}
+
+export function isTestnetReadOnlyAgentTemplate(template) {
+  return Boolean(
+    template
+    && template.testnet_enabled === true
+    && ["prototype", "demo"].includes(template.capability_level)
+    && template.requires_external_credentials === false
+  );
+}
+
 function sourceFreshness(source, nowMs) {
   const millis = safeDate(source.last_success_at);
   if (millis === null) return "unknown";
@@ -136,61 +154,130 @@ export function buildAgentRunSummary(templateKey, dataset = {}, options = {}) {
         : ["Connect a licensed price feed and reliable history for each asset.", "Use multiple scenarios and uncertainty intervals once data is complete, never a guaranteed forecast."];
       break;
 
-    case "space-anomaly-observer":
-      relevantNews = news.filter((item) => item.category === "science");
-      relevantSources = sourceCoverage.filter((source) => source.sourceType === "research" || source.sourceType === "news");
-      expected = ["attributed-space-science-source"];
+    case "space-anomaly-observer": {
+      relevantNews = news.filter((item) =>
+        item.category === "science" && item.metadata?.source_key === "nasa-cneos-fireballs",
+      );
+      relevantSources = sourceCoverage.filter((source) => source.key === "nasa-cneos-fireballs");
+      expected = ["nasa-cneos-fireballs"];
       dataCount = relevantNews.length;
       summaryEn = dataCount
-        ? "Found " + dataCount + " science/space report(s). Unusual claims remain unverified unless independently confirmed by primary observations."
-        : "No dedicated space-object or anomaly feed is connected. Extraordinary claims remain unassessed.";
+        ? "Reviewed " + dataCount + " NASA/JPL atmospheric fireball catalog record(s) with reported coordinates. These are bolide observations, not UAP determinations or evidence of extraterrestrial origin."
+        : "No recent NASA/JPL CNEOS fireball records with valid coordinates are available. This does not mean that no objects were observed.";
       summaryAr = dataCount
-        ? "تم العثور على " + dataCount + " تقريرًا علميًا أو فضائيًا. تبقى الادعاءات غير المعتادة غير متحققة ما لم تؤكدها ملاحظات أولية مستقلة."
-        : "لا يوجد مصدر متخصص متصل للأجسام الفضائية أو الظواهر غير المعتادة. تبقى الادعاءات الاستثنائية دون تقييم.";
+        ? "تمت مراجعة " + dataCount + " سجلًا من كتالوج الأجسام النارية الجوية لدى NASA/JPL بإحداثيات منشورة. هذه رصود لكرات نارية جوية وليست إثباتًا لظواهر UAP أو لأصل خارج الأرض."
+        : "لا تتوفر حاليًا سجلات حديثة بإحداثيات صالحة من كتالوج NASA/JPL CNEOS. لا يعني ذلك عدم رصد أجسام.";
       recommendations = locale === "ar"
-        ? ["ميّز بين رصد منشور وتفسير علمي وادعاء متنازع عليه أو رمزي.", "لا تصف ظاهرة بأنها فضائية أو خارقة دون دليل أولي قابل لإعادة الفحص."]
-        : ["Distinguish a published observation from scientific interpretation, disputed claims, and symbolism.", "Do not label an event extraterrestrial or extraordinary without reproducible primary evidence."];
+        ? ["راجع توقيت الرصد والإحداثيات والبيانات الطاقية بوصفها قياسات تقريبية عند ذروة السطوع.", "قارن أي ادعاء بملاحظات أولية مستقلة وبيانات فلكية منشورة أخرى.", "لا تصنّف الحدث على أنه جسم مجهول أو مركبة فضائية اعتمادًا على هذا الكتالوج وحده."]
+        : ["Review the observation time, coordinates, and approximate energy measurements at peak brightness.", "Compare claims with independent primary observations and other published astronomical data.", "Do not label a record as an unidentified object or spacecraft based on this catalog alone."];
+      limits.push(localize(locale,
+        "بيانات كتالوج CNEOS لكرات نارية جوية؛ لا تثبت أصلًا خارج الأرض ولا تمثل تغطية كاملة لكل الرصدات أو بلاغات UAP.",
+        "CNEOS records atmospheric fireballs; they do not prove extraterrestrial origin and are not a complete dataset of all observations or UAP reports."));
       break;
+    }
 
-    case "public-health-watch":
-      relevantNews = news.filter((item) => item.category === "health");
-      relevantSources = sourceCoverage.filter((source) => source.sourceType === "news" || source.sourceType === "research");
-      expected = ["official-public-health-feed"];
+    case "public-health-watch": {
+      relevantNews = news.filter((item) =>
+        item.category === "health" && item.metadata?.source_key === "who-disease-outbreak-news",
+      );
+      relevantSources = sourceCoverage.filter((source) => source.key === "who-disease-outbreak-news");
+      expected = ["who-disease-outbreak-news"];
       dataCount = relevantNews.length;
       summaryEn = dataCount
-        ? "Found " + dataCount + " public-health report(s). This is situational awareness only; case counts and guidance must be checked with health authorities."
-        : "No public-health reports are currently indexed. This is not evidence that no outbreak exists.";
+        ? "Reviewed " + dataCount + " WHO Disease Outbreak News publication record(s). These are official reports, not a complete global outbreak census or a diagnosis."
+        : "No recent WHO Disease Outbreak News records are available from the connected feed. This is a coverage gap, not evidence that no outbreak exists.";
       summaryAr = dataCount
-        ? "تم العثور على " + dataCount + " تقريرًا للصحة العامة. هذه متابعة للمشهد فقط؛ يجب التحقق من أعداد الحالات والإرشادات لدى الجهات الصحية."
-        : "لا توجد تقارير صحة عامة مفهرسة حاليًا. هذا ليس دليلًا على عدم وجود تفشٍ.";
+        ? "تمت مراجعة " + dataCount + " مادة منشورة في أخبار تفشي الأمراض لدى منظمة الصحة العالمية. هذه تقارير رسمية وليست تعدادًا عالميًا كاملًا للتفشيات أو تشخيصًا."
+        : "لا تتوفر حاليًا سجلات منشورة حديثة من مصدر أخبار تفشي الأمراض لدى منظمة الصحة العالمية. هذه فجوة تغطية وليست دليلًا على عدم وجود تفشٍ.";
       recommendations = locale === "ar"
-        ? ["اعتمد إرشادات السلطات الصحية الرسمية فقط.", "لا تُحوّل تقارير الأخبار إلى تشخيص أو نصيحة طبية."]
-        : ["Use official public-health authority guidance.", "Do not turn news reports into a diagnosis or medical advice."];
+        ? ["تحقق من تحديثات وزارة الصحة والسلطات الصحية المحلية عند تقييم وضع بلد معين.", "استخدم تقييمات WHO الأصلية مع تاريخ النشر ونطاقها الجغرافي؛ لا تستنتج معدل انتشار من عنوان الخبر وحده.", "لا تستخدم هذا الوكيل للتشخيص أو وصف العلاج."]
+        : ["Check local health ministry and public-health authority updates for country-specific decisions.", "Use the original WHO report with its publication date and geographic scope; do not infer prevalence from a headline alone.", "Do not use this agent for diagnosis or treatment advice."];
+      limits.push(localize(locale,
+        "تنشر WHO أخبار التفشي للحالات التي تستوفي معاييرها فقط؛ القائمة ليست حصرًا لكل الأحداث الصحية ولا بديلًا عن السلطات الصحية.",
+        "WHO publishes Disease Outbreak News for events meeting its criteria; the feed is not exhaustive and does not replace local health authorities."));
       break;
+    }
 
-    case "pi-testnet-observer":
-      relevantSources = sourceCoverage.filter((source) => source.key === "pi-testnet-horizon");
-      expected = ["pi-testnet-horizon"];
-      if (telemetry && telemetry.status === "connected") {
-        status = "ok";
-        dataCount = 1;
-        summaryEn = "Pi Testnet Horizon is responding. Latest ledger sequence: " + String(telemetry.sequence) + ". This observer is read-only.";
-        summaryAr = "يستجيب Pi Testnet Horizon. تسلسل آخر دفتر: " + String(telemetry.sequence) + ". هذه المراقبة للقراءة فقط.";
-        findings = [{
-          title: locale === "ar" ? "آخر دفتر في Pi Testnet" : "Latest Pi Testnet ledger",
-          detail: "#" + String(telemetry.sequence) + " · base fee " + String(telemetry.baseFeeStroops) + " stroops",
-          evidenceClass: "network_observation",
-          sourceUrl: "https://api.testnet.minepi.com/ledgers",
-          observedAt: telemetry.closedAt || observedAt,
-        }];
-      } else {
-        summaryEn = "Pi Testnet Horizon could not be reached. Ledger and fee telemetry are unavailable for this run.";
-        summaryAr = "تعذر الوصول إلى Pi Testnet Horizon. بيانات الدفتر والرسوم غير متاحة في هذه الجولة.";
-      }
+    case "financial-distress-watch": {
+      relevantNews = news.filter((item) => ["economy", "energy"].includes(item.category));
+      relevantSources = sourceCoverage.filter((source) => source.sourceType === "news");
+      expected = ["gdelt-doc", "bbc-news-rss"];
+      dataCount = relevantNews.length;
+      summaryEn = dataCount
+        ? "Found " + dataCount + " indexed economy/energy news item(s). These are qualitative media watch signals only; they do not establish company distress, insolvency, default, or bankruptcy likelihood."
+        : "No indexed economy/energy news is available. This is a feed coverage gap, not evidence of economic stability.";
+      summaryAr = dataCount
+        ? "عُثر على " + dataCount + " مادة إخبارية مفهرسة في الاقتصاد والطاقة. هذه مؤشرات متابعة إعلامية نوعية فقط، ولا تثبت تعثر شركة أو إعسارها أو احتمال إفلاسها."
+        : "لا تتوفر أخبار اقتصادية أو طاقة مفهرسة حاليًا. هذه فجوة في تغطية المصادر وليست دليلًا على الاستقرار الاقتصادي.";
       recommendations = locale === "ar"
-        ? ["أعد المحاولة لاحقًا عند توفر Horizon.", "لا توقّع معاملات أو ترسل تحويلات من وكيل المراقبة."]
-        : ["Retry later when Horizon is available.", "Do not sign transactions or submit transfers from an observer agent."];
+        ? ["تحقق من البيانات المالية الرسمية والإفصاحات التنظيمية قبل تقييم مؤسسة بعينها.", "اجمع مؤشرات مستقلة ومؤرخة مثل السيولة والديون والتدفقات النقدية؛ لا تستنتج الإفلاس من الأخبار وحدها.", "استخدم هذا الملخص كإشارة للبحث والتحقق، لا كنصيحة استثمار أو قرار ائتماني."]
+        : ["Check official financial statements and regulatory disclosures before assessing a specific institution.", "Use independent, timestamped indicators such as liquidity, debt and cash flow; do not infer bankruptcy from headlines alone.", "Treat this summary as a research triage signal, not investment advice or a credit decision."];
+      limits.push(localize(locale,
+        "لا توجد هنا بيانات أسعار مرخصة أو ميزانيات أو بيانات ائتمان؛ لا يصدر الوكيل درجة إفلاس أو توقعًا ماليًا معايرًا.",
+        "No licensed price feed, balance-sheet or credit dataset is connected; this agent produces no bankruptcy score or calibrated financial forecast."));
       break;
+    }
+
+    case "global-news-trend-watch": {
+      const trendNews = news;
+      relevantSources = sourceCoverage.filter((source) => source.sourceType === "news");
+      expected = ["gdelt-doc", "bbc-news-rss"];
+      dataCount = trendNews.length;
+      const categoryCounts = trendNews.reduce((counts, item) => {
+        const category = String(item.category || "other");
+        counts[category] = (counts[category] || 0) + 1;
+        return counts;
+      }, {});
+      const rankedCategories = Object.entries(categoryCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      summaryEn = dataCount
+        ? "Grouped " + dataCount + " indexed news item(s) across " + Object.keys(categoryCounts).length + " topic category/categories. Counts describe the connected index's coverage, not real-world event frequency or independent corroboration."
+        : "No indexed news items are available for trend grouping. Coverage is unavailable; no trend or all-clear is inferred.";
+      summaryAr = dataCount
+        ? "جُمّعت " + dataCount + " مادة إخبارية مفهرسة ضمن " + Object.keys(categoryCounts).length + " فئة موضوعية. الأعداد تصف تغطية الفهرس المتصل، لا معدل الأحداث الواقعية ولا التحقق المستقل."
+        : "لا تتوفر مواد إخبارية مفهرسة لتجميع الاتجاهات. التغطية غير متاحة ولا نستنتج اتجاهًا أو خلوًا من الأحداث.";
+      findings = rankedCategories.map(([category, count]) => ({
+        title: "Topic coverage: " + category,
+        detail: count + " indexed item(s) in the current retrieved sample; not a prevalence estimate.",
+        evidenceClass: "index_coverage_count",
+        sourceUrl: null,
+        observedAt,
+      }));
+      recommendations = locale === "ar"
+        ? ["قارن النوافذ الزمنية المتساوية قبل تفسير ارتفاع عدد المواد.", "تحقق من الناشر الأصلي واستبعد إعادة النشر قبل اعتبار المصادر مستقلة.", "افصل تغير اهتمام الإعلام عن تغير معدل وقوع الحدث."]
+        : ["Compare equal time windows before interpreting changes in item counts.", "Check original publishers and remove syndicated duplicates before treating sources as independent.", "Separate shifts in media attention from shifts in real-world event rates."];
+      limits.push(localize(locale,
+        "العينة محدودة بآخر السجلات المسترجعة والمصادر المتصلة؛ لا تمثل استطلاعًا شاملًا أو عينة إحصائية عشوائية.",
+        "The sample is limited to retrieved records and connected feeds; it is not exhaustive coverage or a statistically random sample"));
+      break;
+    }
+
+    case "source-freshness-auditor": {
+      relevantSources = sourceCoverage;
+      expected = ["gdelt-doc", "usgs-earthquakes", "nasa-eonet", "bbc-news-rss", "who-disease-outbreak-news", "nasa-cneos-fireballs", "cisa-kev"];
+      dataCount = relevantSources.length;
+      findings = relevantSources.slice(0, 12).map((source) => ({
+        title: source.name + " — " + source.freshness,
+        detail: [source.key, source.lastSuccessAt ? "Last success " + source.lastSuccessAt : "No recorded successful refresh", source.coverageNote].filter(Boolean).join(" · ").slice(0, 1000),
+        evidenceClass: source.freshness === "recent" ? "source_registry_recent" : "source_registry_freshness_unverified",
+        sourceUrl: null,
+        observedAt,
+      }));
+      const recentCount = relevantSources.filter((source) => source.freshness === "recent").length;
+      const staleCount = relevantSources.filter((source) => source.freshness === "stale").length;
+      summaryEn = dataCount
+        ? "Reviewed " + dataCount + " enabled source-registry record(s): " + recentCount + " recently successful and " + staleCount + " stale by the registry's timestamp rules. This audits recorded metadata, not independent provider uptime."
+        : "No enabled source-registry records were returned. Source health is unavailable; this is not an all-clear.";
+      summaryAr = dataCount
+        ? "تمت مراجعة " + dataCount + " سجلًا لمصدر مفعّل: " + recentCount + " سجل حديث النجاح و" + staleCount + " سجل متقادم وفق قواعد الطوابع الزمنية. هذا تدقيق للبيانات المسجلة وليس تحققًا مستقلًا من عمل المزود."
+        : "لم تُرجع قاعدة سجل المصادر أي مصدر مفعّل. حالة المصادر غير متاحة وليست إعلانًا عن خلو المخاطر.";
+      recommendations = locale === "ar"
+        ? ["تحقق من آخر نجاح لكل مصدر قبل استخدام النتائج لاتخاذ قرار.", "عامل المصدر الذي لا يملك طابع نجاح كحالة غير معروفة، لا كمصدر سليم.", "أعد تشغيل الفحص بعد اكتمال تحديث المصدر، واحتفظ بتوقيت الرصد والاسترجاع."]
+        : ["Check each source's last-success timestamp before relying on its results.", "Treat sources without a success timestamp as unknown, not healthy.", "Re-run the audit after refresh and preserve observation and retrieval times."];
+      limits.push(localize(locale,
+        "توقيت النجاح مسجل من التطبيق وقد لا يثبت جودة المحتوى أو استجابة المصدر الآن؛ فشل المصدر لا يعني غياب الحدث.",
+        "The success timestamp is application-recorded and does not prove content quality or current provider availability; source failure does not mean the event is absent"));
+      break;
+    }
 
     default:
       relevantNews = news;
@@ -203,17 +290,36 @@ export function buildAgentRunSummary(templateKey, dataset = {}, options = {}) {
         : ["Add a trusted source with attribution and timestamps before enabling analysis."];
   }
 
-  if (templateKey !== "pi-testnet-observer") status = dataCount > 0 ? "partial" : "unavailable";
+  status = dataCount > 0 ? "partial" : "unavailable";
 
   if (relevantNews.length > 0) {
     const newsLimit = templateKey === "cyber-threat-watch" ? 4 : 8;
-    findings.push(...relevantNews.slice(0, newsLimit).map((item) => ({
-      title: String(item.title || "Untitled report").slice(0, 240),
-      detail: String(item.source_domain || "Source unavailable"),
-      evidenceClass: String(item.evidence_class || "unverified"),
-      sourceUrl: safeUrl(item.canonical_url),
-      observedAt: item.observed_at || item.published_at || null,
-    })));
+    findings.push(...relevantNews.slice(0, newsLimit).map((item) => {
+      const metadata = item.metadata && typeof item.metadata === "object" && !Array.isArray(item.metadata)
+        ? item.metadata
+        : {};
+      const coordinates = typeof metadata.latitude === "number" && Number.isFinite(metadata.latitude)
+        && typeof metadata.longitude === "number" && Number.isFinite(metadata.longitude)
+        ? { latitude: metadata.latitude, longitude: metadata.longitude }
+        : null;
+      const details = [String(item.source_domain || "Source unavailable")];
+      if (coordinates) details.push("Coordinates " + coordinates.latitude.toFixed(4) + ", " + coordinates.longitude.toFixed(4));
+      if (typeof metadata.total_radiated_energy_1e10_j === "number") {
+        details.push("Radiated energy " + metadata.total_radiated_energy_1e10_j + " × 10^10 J");
+      }
+      if (typeof metadata.estimated_impact_energy_kt === "number") {
+        details.push("Estimated impact energy " + metadata.estimated_impact_energy_kt + " kt");
+      }
+      return {
+        title: String(item.title || "Untitled report").slice(0, 240),
+        detail: details.join(" · ").slice(0, 1000),
+        evidenceClass: String(item.evidence_class || "unverified"),
+        sourceUrl: safeUrl(item.canonical_url),
+        observedAt: item.observed_at || item.published_at || null,
+        coordinates,
+        observationKind: typeof metadata.event_kind === "string" ? metadata.event_kind : null,
+      };
+    }));
   }
   if (templateKey === "cyber-threat-watch" && relevantCisaKev.length > 0) {
     findings.push(...relevantCisaKev.slice(0, 8).map((item) => ({
