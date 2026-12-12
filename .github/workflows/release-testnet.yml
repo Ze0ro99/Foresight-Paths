@@ -65,6 +65,28 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Verify live Pi Testnet protocol and network passphrase
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 20 https://api.testnet.minepi.com/ -o /tmp/pi-testnet-horizon.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const horizon = JSON.parse(readFileSync('/tmp/pi-testnet-horizon.json', 'utf8'));
+          if (horizon.network_passphrase !== 'Pi Testnet') {
+            throw new Error('Unexpected Horizon network passphrase: ' + horizon.network_passphrase);
+          }
+          if (horizon.current_protocol_version !== 30) {
+            throw new Error('Expected Pi Testnet protocol 30; observed ' + horizon.current_protocol_version + '. Update the release target and contract validation before publishing.');
+          }
+          console.log(JSON.stringify({
+            network_passphrase: horizon.network_passphrase,
+            current_protocol_version: horizon.current_protocol_version,
+            core_version: horizon.core_version,
+            history_latest_ledger: horizon.history_latest_ledger
+          }, null, 2));
+          NODE
+
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -100,7 +122,8 @@ jobs:
             version: pkg.version,
             releaseChannel: 'Pi Testnet',
             network: 'Pi Testnet',
-            piCoreProtocol: 28,
+            piCoreProtocol: 30,
+            piNetworkPassphrase: 'Pi Testnet',
             piJavaScriptSdkApi: '2.0',
             appUrl: 'https://foresight-paths-observatory.vercel.app',
             repository: 'https://github.com/Ze0ro99/Foresight-Paths',
