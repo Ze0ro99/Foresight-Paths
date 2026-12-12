@@ -290,7 +290,9 @@ export function buildAgentRunSummary(templateKey, dataset = {}, options = {}) {
         : ["Add a trusted source with attribution and timestamps before enabling analysis."];
   }
 
-  status = dataCount > 0 ? "partial" : "unavailable";
+  status = templateKey === "pi-testnet-observer" && telemetry?.status === "connected"
+    ? "ok"
+    : dataCount > 0 ? "partial" : "unavailable";
 
   if (relevantNews.length > 0) {
     const newsLimit = templateKey === "cyber-threat-watch" ? 4 : 8;
