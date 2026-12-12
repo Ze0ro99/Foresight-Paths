@@ -62,13 +62,20 @@ test("Pi Testnet observer reports only read-only telemetry when present", () => 
 
 test("space/anomaly reports are not promoted into extraordinary claims", () => {
   const result = buildAgentRunSummary("space-anomaly-observer", {
-    sources: [],
+    sources: [{
+      source_key: "nasa-cneos-fireballs",
+      enabled: true,
+      display_name: "NASA/JPL CNEOS fireball catalog",
+      source_type: "research",
+      last_success_at: observedAt,
+    }],
     news: [{
       title: "Unusual lights reported",
       category: "science",
       canonical_url: "https://example.org/report",
       source_domain: "example.org",
       evidence_class: "unverified",
+      metadata: { source_key: "nasa-cneos-fireballs" },
     }],
   }, { observedAt, locale: "en" });
 
