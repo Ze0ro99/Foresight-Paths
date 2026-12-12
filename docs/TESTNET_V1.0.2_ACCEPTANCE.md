@@ -8,19 +8,21 @@ Application commit: faefd272c823811502f78a9404d8c55e69832cdc
 |---|---|---|
 | 1. Reachability | Testnet app root, /api/health, PiNet listing, Pi SDK load, and Testnet Horizon reachability | PASS — Vercel app and /api/health returned HTTP 200; PiNet listing returned HTTP 200 and contained the app bundle and Pi SDK preload; Pi Testnet Horizon /ledgers returned HTTP 200; Vercel reported no runtime errors in the last 24h. |
 | 2. Pi Browser identity | A real Testnet Pi Browser session; server validates the Pi identity token against /v2/me | PENDING — external browser scrape cannot substitute for an authenticated Pi Browser session. |
-| 3. Agent lifecycle | Create and run an enabled Testnet agent; verify saved run uses execution_mode=simulation, with zero external actions and zero submitted transactions | PENDING — Testnet migration is recorded and Edge Function agent-workbench v8 is ACTIVE. Four reviewed templates are Testnet-enabled and Mainnet-disabled. Seven data sources are enabled; current source tables contain 496 news records and 245 active hazard records. Risk assessments and scenario snapshots currently contain zero records. A Pi-authenticated run is still required. |
-| 4. Economy preview | Wallet summary and marketplace/rental preview work for the same Testnet UID; verify no fabricated balance and settlement remains disabled | PENDING — wallet-summary RPC and pricing/preview functions exist. The Testnet economy and Hermes ledgers currently contain zero entries, marketplace has zero listings/pricing rows, and Hermes reward policy remains disabled. No Pi payment or PFO settlement is enabled. A Pi-authenticated wallet/preview check is still required. |
-| 5. Contract/network evidence | Official Testnet contract build/tests, intended contract address and network verified, and no Mainnet signer/address used | PARTIAL — CI built and tested the pinned official Pi subscription contract; official PiRC2 setup guide identifies subscription contract CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV on Pi Testnet; Testnet Horizon responds. The app-specific FPO asset/SAC has not been deployed or read back on-chain. |
+| 3. Agent and risk/scenario engines | Create and run an enabled Testnet agent; verify a persisted simulation, plus a source-linked risk assessment and scenario snapshot with disclosed methodology and uncertainty | PENDING — Testnet migration is recorded and Edge Function agent-workbench v9 is ACTIVE. Four reviewed templates are Testnet-enabled and Mainnet-disabled. Seven sources are enabled; news and hazard ingestion is running. Risk assessments and scenario snapshots currently contain zero records, so those engines are not yet verified. A Pi-authenticated run is also required. |
+| 4. Economy and rewards | Wallet, marketplace/rental preview, and Hermes receipt-verification flow work for one Testnet UID; verify no fabricated balance and no unauthorized settlement | PENDING — wallet-summary RPC and pricing/preview functions exist and return a zero balance for an empty wallet. Economy/Hermes ledgers and marketplace listings are empty. Hermes receipt-verification runtime is not deployed and its reward policy remains disabled. No Pi payment or PFO settlement is enabled. A Pi-authenticated test and receipt-verification implementation are still required. |
+| 5. Contract/network evidence | Official Pi Testnet subscription contract is read back on-chain at the expected address/network; any separate FPO asset deployment is explicitly approved and Testnet-only | PARTIAL — CI builds and tests the pinned official Pi subscription contract; official PiRC2 setup guide identifies contract CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV on Pi Testnet and Horizon responds. A live contract read-back has not yet been recorded. The separate FPO asset/SAC is not deployed and remains behind explicit supply/issuer approval. |
 
 ## Deployment evidence
 
 - GitHub PR #40 was merged into Testnet repository main.
 - Merge commit: faefd272c823811502f78a9404d8c55e69832cdc.
-- GitHub CI on the merge commit: PASS (validation and official contract build/test jobs).
+- PR #41 merged: explicit PI_NETWORK and PI_DIRECT_TESTNET_ENABLED checks are enforced by agent-workbench v9.
+- GitHub Actions workflow lint: PASS; FPO issuance workflow now runs its guard successfully on main and skips deployment unless explicitly authorized.
+- GitHub CI validation on the latest Testnet source: PASS; official contract test job is completing.
 - Vercel Testnet production deployment for the merge commit: READY.
 - Testnet Supabase project: mlrbbnjoczpfmbgewgrm.
 - Migration enable_testnet_read_only_agent_templates is present in Supabase migration history (20261212141106).
-- Supabase Edge Function agent-workbench v8 is ACTIVE; deployed index.ts exactly matches the merged repository source.
+- Supabase Edge Function agent-workbench v9 is ACTIVE; deployed index.ts exactly matches the merged repository source.
 - Mainnet Supabase, Mainnet Vercel project, Mainnet wallets, payments, and entitlements were not modified.
 
 ## Testnet-only execution boundary
