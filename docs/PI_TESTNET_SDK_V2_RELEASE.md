@@ -65,3 +65,8 @@ Pi locks an app to the network selected at registration. If a Testnet app and a 
 - **Application package version:** `package.json` version (currently `0.1.0`).
 - **Vercel deployment:** the exact deployed commit and its URL; this is not an SDK version.
 - **Smart-contract deployment:** a separately recorded Testnet transaction and contract ID; CI compilation alone is not a deployment.
+
+
+## Testnet protocol update — 2026-12-12
+
+The earlier Protocol 28 notes are historical. The live Pi Testnet Horizon root currently reports `network_passphrase: Pi Testnet` and `current_protocol_version: 30`. Testnet v1.0.2 therefore targets Core Protocol 30. The official browser SDK initialization remains Pi JavaScript SDK API `2.0`; these are separate version numbers. The v1.0.2 release workflow checks the live Horizon protocol before creating the stable release tag.
