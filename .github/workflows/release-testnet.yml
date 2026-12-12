@@ -16,19 +16,19 @@ on:
         default: not-tested
         required: true
       agent_lifecycle:
-        description: "Gate 3: create/run and persisted read-only simulation verified"
+        description: "Gate 3: agent lifecycle plus source-linked risk/scenario output and methodology verified"
         type: choice
         options: [not-tested, passed]
         default: not-tested
         required: true
       economy_preview:
-        description: "Gate 4: wallet and marketplace previews verified with settlement off"
+        description: "Gate 4: wallet, marketplace/rental, and Hermes receipt verification tested; no unauthorized settlement"
         type: choice
         options: [not-tested, passed]
         default: not-tested
         required: true
       contract_network:
-        description: "Gate 5: Testnet contract/network evidence verified"
+        description: "Gate 5: official Testnet contract read-back verified; no Mainnet signer"
         type: choice
         options: [not-tested, passed]
         default: not-tested
