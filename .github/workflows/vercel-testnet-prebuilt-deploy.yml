@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VERCEL_ORG_ID: team_F1QAXWYDoABSfuGxahv9FQOWN
+      VERCEL_ORG_ID: team_F1QAXWYDoABSfuGxahv9FQOW
       VERCEL_PROJECT_ID: prj_99wBK3tnD8KlR4qpWqBdN1weyOAF
 
     steps:
