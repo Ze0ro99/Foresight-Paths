@@ -1,6 +1,8 @@
 name: FPO Pi Testnet Asset and Soroban Deployment
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       confirm_testnet_scope:
@@ -36,7 +38,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance == true
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/fpo-testnet-asset-soroban' && inputs.confirm_asset_issuance == true
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -215,7 +217,7 @@ jobs:
           git push origin feat/fpo-testnet-asset-soroban
 
   guarded_skip:
-    if: github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban' || inputs.confirm_asset_issuance != true
+    if: github.event_name == 'push' || github.ref != 'refs/heads/feat/fpo-testnet-asset-soroban' || inputs.confirm_asset_issuance != true
     runs-on: ubuntu-latest
     steps:
       - name: Confirm no Testnet asset was issued
