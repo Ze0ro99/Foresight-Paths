@@ -37,7 +37,7 @@ if [[ ! -s "${WASM}" ]]; then
 fi
 
 WASM_SHA256="$(sha256sum "${WASM}" | awk '{print $1}')"
-echo "FPO_SUBSCRIPTION_WASM=${WASM}" >> "${GITHUB_ENV}"
-echo "FPO_SUBSCRIPTION_WASM_SHA256=${WASM_SHA256}" >> "${GITHUB_ENV}"
+echo "PFO_SUBSCRIPTION_WASM=${WASM}" >> "${GITHUB_ENV}"
+echo "PFO_SUBSCRIPTION_WASM_SHA256=${WASM_SHA256}" >> "${GITHUB_ENV}"
 echo "Built the official Pi subscription contract at ${ACTUAL_COMMIT}."
 echo "WASM SHA-256: ${WASM_SHA256}"
