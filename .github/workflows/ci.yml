@@ -69,7 +69,10 @@ jobs:
           rpc_url = "https://rpc.testnet.minepi.com"
           network_passphrase = "Pi Testnet"
           TOML
-          RESULT="$(stellar contract invoke --id CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV --network pi-testnet -- version)"
+          # Public Testnet distributor address documented for the isolated FPO test deployment.
+          # This is a simulation only: --send=no prevents signing or submission.
+          PI_TESTNET_SOURCE_ACCOUNT="GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD"
+          RESULT="$(stellar contract invoke --id CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV --source-account "$PI_TESTNET_SOURCE_ACCOUNT" --network pi-testnet --send=no -- version)"
           echo "$RESULT"
           grep -Eq '(^|[^0-9])3([^0-9]|$)' <<< "$RESULT" || { echo "::error::Unexpected official Pi Testnet subscription contract version."; exit 1; }
 
