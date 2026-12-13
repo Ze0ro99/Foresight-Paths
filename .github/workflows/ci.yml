@@ -69,7 +69,9 @@ jobs:
           PI_TESTNET_SOURCE_ACCOUNT="GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD"
           RESULT="$(stellar contract invoke --id CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV --source-account "$PI_TESTNET_SOURCE_ACCOUNT" --rpc-url "https://rpc.testnet.minepi.com" --network-passphrase "Pi Testnet" --send=no -- version)"
           echo "$RESULT"
-          grep -Eq '(^|[^0-9])3([^0-9]|$)' <<< "$RESULT" || { echo "::error::Unexpected official Pi Testnet subscription contract version."; exit 1; }
+          # The pinned official PiNetwork/SmartContracts source defines version() as u32 = 1.
+          # Compare exactly so CLI formatting or unrelated numbers cannot produce a false pass.
+          [[ "$RESULT" == "1" ]] || { echo "::error::Deployed Testnet subscription contract version does not match the pinned official source (expected 1)."; exit 1; }
 
   validate:
     runs-on: ubuntu-latest
