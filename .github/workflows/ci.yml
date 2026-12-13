@@ -46,7 +46,7 @@ jobs:
       - name: Verify the subscription WASM artifact
         run: test -s .tmp/pi-smartcontracts/target/wasm32v1-none/release/subscription.wasm
       - name: Install Stellar CLI for read-only Pi Testnet contract verification
-        run: cargo install --locked stellar-cli --features opt
+        run: cargo install --locked stellar-cli
       - name: Verify the deployed Pi Testnet subscription contract without signing
         shell: bash
         run: |
