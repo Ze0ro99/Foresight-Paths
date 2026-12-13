@@ -59,3 +59,8 @@ See [PiOS Submission Readiness](docs/PIOS_SUBMISSION_READINESS.md) for the offic
 ## Trademark
 
 Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.
+
+
+## Economy naming
+
+The internal application economy uses PFO (singular) and PFOs (plural) only. There is no FPO blockchain asset or token issuance workflow. PFO/PFOs are internal units; live top-ups, transfers, rewards, and settlement remain disabled until separately reviewed and tested.

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, feat/v1-testnet-direct-mode-rebased, feat/agent-operations-workbench-testnet, feat/pi-appstudio-auth-validation]
   push:
-    branches: [main, feat/fpo-testnet-asset-soroban]
+    branches: [main]
 
 permissions:
   contents: read
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Public Testnet distributor address documented for the isolated FPO test deployment.
+          # Public Testnet source address for the isolated official subscription-contract read-only check.
           # This is a simulation only: --send=no prevents signing or submission.
           PI_TESTNET_SOURCE_ACCOUNT="GAAGYGG4PUSBI3IUWQWNMQLMCXQHSNYCN5H6AQ2SK4XIHL6Q6KUXNBSD"
           RESULT="$(stellar contract invoke --id CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV --source-account "$PI_TESTNET_SOURCE_ACCOUNT" --rpc-url "https://rpc.testnet.minepi.com" --network-passphrase "Pi Testnet" --send=no -- version)"

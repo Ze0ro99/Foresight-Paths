@@ -24,9 +24,9 @@ The Testnet data layer currently has seven enabled source registrations, with ne
 
 ## Economy and contracts
 
-The internal PFO wallet summary and marketplace preview functions are present. At this stage, the Testnet economy ledger and Hermes reward ledger are empty, marketplace listings are empty, and the Hermes reward policy remains disabled. No live Pi payment, PFO settlement, reward payout, token mint, or withdrawal is enabled.
+The internal PFO wallet summary and marketplace preview functions are present. At this stage, the Testnet economy ledger and Hermes reward ledger are empty, marketplace listings are empty, and the Hermes reward policy remains disabled. No live Pi payment, PFO/PFOs top-up, internal settlement, reward payout, blockchain token issuance, or withdrawal is enabled.
 
-The CI pipeline compiles and tests the pinned official Pi subscription contract source. PiRC2's setup guide identifies the official subscription contract on Pi Testnet; a live on-chain read-back is still required for acceptance. This does not mean that the application's own FPO asset/SAC or any new FPO contract has been deployed. Deploying the separate FPO Testnet asset requires a confirmed Testnet issuer/distributor wallet and explicit supply approval.
+The CI pipeline compiles and tests the pinned official Pi subscription contract source. PiRC2's setup guide identifies the official subscription contract on Pi Testnet; a live on-chain read-back is still required for acceptance. The subscription contract is separate from the application's PFO/PFOs internal accounting units. No PFO/PFOs blockchain asset, token, or SAC is created or deployed.
 
 ## Safety boundary
 
