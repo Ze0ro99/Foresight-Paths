@@ -19,7 +19,7 @@ This is the first versioned Testnet release candidate of the Foresight Paths Obs
 - Pi Testnet Horizon fee and ledger telemetry. These endpoints are read-only and do not sign or submit blockchain transactions.
 - Server-side Pi identity verification and isolated Testnet Supabase data access.
 - Testnet-only CI coverage for the pinned official `PiNetwork/SmartContracts` subscription contract source, including WASM compilation and upstream tests.
-- A manual, isolated Testnet FPO/Soroban experiment workflow with explicit Testnet scope checks.
+- Internal PFO/PFOs economy calculators and read-only wallet/marketplace previews only; no blockchain token issuance workflow.
 
 ## Explicitly not enabled or not claimed
 
@@ -28,7 +28,7 @@ This is the first versioned Testnet release candidate of the Foresight Paths Obs
 - The application does not claim that a Testnet subscription contract or FPO asset has been deployed by this release. CI compilation/tests are not an on-chain deployment.
 - Pi Testnet payments and paid entitlements remain gated until an authenticated Pi Browser end-to-end Testnet transaction, server approval/completion, blockchain read-back, incomplete-payment recovery, and durable entitlement reconciliation have been verified.
 - No user-custody wallet, seed/private-key storage, A2U payout, withdrawal, or autonomous transaction signing is enabled.
-- Experimental Testnet asset code `FPO` is distinct from internal application `PFO` points. No conversion, bridge, parity, or guaranteed future value is implied.
+- PFO/PFOs are internal application accounting units only. No separate blockchain asset, token mint, conversion, bridge, or guaranteed future value is part of this app.
 - Agent templates and research analyses are prototypes/research aids, not autonomous agents, verified threat intelligence, emergency alerts, or calibrated predictions.
 
 ## Developer Portal configuration
@@ -63,4 +63,4 @@ The Vercel Testnet project is `foresight-paths-observatory`. The primary URL mus
 
 ## Reviewer-facing statement
 
-Foresight Paths v1.0.1 is a Pi Testnet application release for review and testing. It demonstrates the application UI, source-attributed research workflows, and read-only Pi Testnet network telemetry. Payment settlement, entitlements, token issuance, contract deployment, and Mainnet operations remain separately gated and are not represented as complete.
+Foresight Paths v1.0.1 is a Pi Testnet application release for review and testing. It demonstrates the application UI, source-attributed research workflows, and read-only Pi Testnet network telemetry. Payment settlement, entitlements, internal PFO/PFOs settlement, blockchain token issuance, contract deployment, and Mainnet operations remain separately gated and are not represented as complete.
