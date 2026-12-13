@@ -1,25 +1,26 @@
 # v1.0.2 Testnet acceptance record
 
-Updated: 2026-12-12 UTC  
+Updated: 2026-12-13 UTC  
 Release channel: Pi Testnet only  
-Application commit: faefd272c823811502f78a9404d8c55e69832cdc
+Application commit: 8deb416d8a0133c6628b9c09ddc17f92bf6518d3
 
 | Gate | Required evidence | Current status |
 |---|---|---|
-| 1. Reachability | Testnet app root, /api/health, PiNet listing, Pi SDK load, and Horizon network/protocol reachability | PASS — Vercel app and /api/health returned HTTP 200; PiNet listing returned HTTP 200 and contained the app bundle and Pi SDK preload; Pi Testnet Horizon root and /ledgers returned HTTP 200 and reported network_passphrase=Pi Testnet, current_protocol_version=30; Vercel reported no runtime errors in the last 24h. |
+| 1. Reachability | Production app root, /api/health, live global map and read-only Testnet Horizon fee endpoint | PASS — Vercel Testnet Production deployment for commit 8deb416d is READY at https://foresight-paths-observatory.vercel.app. The Arabic RTL homepage, /api/health, /api/global-sense and /api/pi/testnet-fee returned HTTP 200. The map persisted 8 USGS and 6 NASA EONET source records (coverage remains partial). Horizon returned ledger 28203299 and base fee 100000 stroops (0.01 Pi) with read-only/no-signing mode. Health confirms server-key format valid, but it is configuration status, not a test of third-party credentials or an authenticated Pi Browser identity. |
 | 2. Pi Browser identity | A real Testnet Pi Browser session; server validates the Pi identity token against /v2/me | PENDING — external browser scrape cannot substitute for an authenticated Pi Browser session. |
 | 3. Agent and risk/scenario engines | Create and run an enabled Testnet agent; verify a persisted simulation, plus a source-linked risk assessment and scenario snapshot with disclosed methodology and uncertainty | PENDING — Testnet migration is recorded and Edge Function agent-workbench v9 is ACTIVE. Four reviewed templates are Testnet-enabled and Mainnet-disabled. Seven sources are enabled; news and hazard ingestion is running. Risk assessments and scenario snapshots currently contain zero records, so those engines are not yet verified. A Pi-authenticated run is also required. |
 | 4. Economy and rewards | Wallet, marketplace/rental preview, and Hermes receipt-verification flow work for one Testnet UID; verify no fabricated balance and no unauthorized settlement | PENDING — wallet-summary RPC and pricing/preview functions exist and return a zero balance for an empty wallet. Economy/Hermes ledgers and marketplace listings are empty. Hermes receipt-verification runtime is not deployed and its reward policy remains disabled. No Pi payment or PFO settlement is enabled. A Pi-authenticated test and receipt-verification implementation are still required. |
-| 5. Contract/network evidence | Official Pi Testnet subscription contract is read back on-chain at the expected address/network; any separate FPO asset deployment is explicitly approved and Testnet-only | PARTIAL — CI builds and tests the pinned official Pi subscription contract (Soroban SDK 22.0.0); the release workflow now checks that Horizon still reports Pi Testnet protocol 30 before publishing; official PiRC2 setup guide identifies contract CCUF75B6W3HRJTJD6O7OXNI72HGJ7DERZ5MUNOMFMSK23ME5GUIKPFYV on Pi Testnet and Horizon responds. A live contract read-back has not yet been recorded. The separate FPO asset/SAC is not deployed and remains behind explicit supply/issuer approval. |
+| 5. Contract/network evidence | Official Pi Testnet subscription contract is read back on-chain at the expected address/network; any separate FPO asset deployment is explicitly approved and Testnet-only | PARTIAL — the official subscription contract was invoked through `https://rpc.testnet.minepi.com` with network passphrase `Pi Testnet` and `--send=no`; `version()` returned exactly `1`, matching the pinned PiNetwork/SmartContracts source. CI also compiled the WASM and passed the upstream contract tests. The independent FPO asset/SAC remains undeployed: the issuance guard passed, but the deploy job was skipped because explicit issuer/distributor and supply authorization are not supplied. |
 
 ## Deployment evidence
 
-- GitHub PR #40 was merged into Testnet repository main.
-- Merge commit: faefd272c823811502f78a9404d8c55e69832cdc.
-- PR #41 merged: explicit PI_NETWORK and PI_DIRECT_TESTNET_ENABLED checks are enforced by agent-workbench v9.
-- GitHub Actions workflow lint: PASS; FPO issuance workflow now runs its guard successfully on main and skips deployment unless explicitly authorized.
-- GitHub CI validation on the latest Testnet source: PASS; official contract test job is completing.
-- Vercel Testnet production deployment for the merge commit: READY.
+- PR #43 merged the cross-spawn 7.1.2 security update and explicit `next build --webpack` compatibility for Next.js 16.5.0.
+- Merge commit: 8deb416d8a0133c6628b9c09ddc17f92bf6518d3.
+- GitHub CI run #409: PASS — workflow lint, ESLint, unit tests, TypeScript, Deno Edge checks, Next.js production build, official subscription contract WASM build/tests and read-only deployed contract version check.
+- Vercel Testnet Production deployment for the exact merge commit: READY and aliased to https://foresight-paths-observatory.vercel.app.
+- Production HTTP smoke: `/`, `/api/health`, `/api/global-sense` and `/api/pi/testnet-fee` all returned HTTP 200.
+- Testnet Horizon fee read-back: ledger 28203299, base fee 100000 stroops (0.01 Pi), read-only.
+- FPO issuance workflow guard: PASS; deploy step deliberately SKIPPED pending explicit Testnet issuer/distributor and supply authorization.
 - Testnet Supabase project: mlrbbnjoczpfmbgewgrm.
 - Migration enable_testnet_read_only_agent_templates is present in Supabase migration history (20261212141106).
 - Supabase Edge Function agent-workbench v9 is ACTIVE; deployed index.ts exactly matches the merged repository source.
