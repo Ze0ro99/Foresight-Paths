@@ -40,6 +40,7 @@ import ScenarioDetailDrawer from './ScenarioDetailDrawer';
 import BackendMechanicsModal, { BackendTab } from './BackendMechanicsModal';
 import AddEventModal from './AddEventModal';
 import LiveNewsPanel from './LiveNewsPanel';
+import MarketIndicatorsPanel from './MarketIndicatorsPanel';
 import CisaKevPanel from './CisaKevPanel';
 import TestnetReadinessPanel from './TestnetReadinessPanel';
 import LinkScannerPanel from './LinkScannerPanel';
@@ -676,6 +677,7 @@ export default function ResearchWorkspace() {
       </main>
 
       <LiveNewsPanel locale={locale} />
+      <MarketIndicatorsPanel locale={locale} />
       <CisaKevPanel locale={locale} />
       <ProjectEconomicsPanel locale={locale} />
       <LinkScannerPanel locale={locale} />
