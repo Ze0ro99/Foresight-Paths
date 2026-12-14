@@ -192,8 +192,13 @@ test('persistence helpers reject malformed signal rows instead of storing them',
 
 function gdacsFeature(eventId, overrides = {}) {
   return {
+    ...overrides,
     type: 'Feature',
-    geometry: { type: 'Point', coordinates: [35.25, 31.75] },
+    geometry: {
+      type: 'Point',
+      coordinates: [35.25, 31.75],
+      ...overrides.geometry,
+    },
     properties: {
       eventid: eventId,
       episodeid: '2',
@@ -207,7 +212,6 @@ function gdacsFeature(eventId, overrides = {}) {
       reporturl: 'https://www.gdacs.org/report.aspx?eventid=' + eventId,
       ...overrides.properties,
     },
-    ...overrides,
   };
 }
 
