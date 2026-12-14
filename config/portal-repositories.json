@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "destination": {
+    "network": "testnet",
+    "repository": "Ze0ro99/Foresight-Paths",
+    "applicationUrl": "https://foresight-paths-observatory.vercel.app",
+    "supabaseProject": "mlrbbnjoczpfmbgewgrm",
+    "productionWritesAllowed": false,
+    "paymentAuthority": "testnet-gated"
+  },
+  "synchronization": {
+    "sourceBranch": "main",
+    "mode": "read-only-source-snapshot-pr",
+    "cadenceHours": 6,
+    "autoMerge": false,
+    "productionDeploy": false,
+    "executeImportedSource": false,
+    "archiveRoot": "integrations/portal-sources",
+    "exclusions": [
+      ".git",
+      ".env*",
+      "node_modules",
+      ".next",
+      ".vercel",
+      ".turbo",
+      "coverage",
+      "dist",
+      "build",
+      "*.pem",
+      "*.key",
+      "*.p12",
+      "*.pfx",
+      "id_rsa",
+      "id_ed25519"
+    ]
+  },
+  "portals": [
+    {
+      "id": "pfo-wallet",
+      "repository": "PFO-wallet",
+      "branch": "main",
+      "deploymentUrl": "https://pfo-wallet-testnet-portal-h1s4kuzi5-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-wallet-deployment-ready"
+    },
+    {
+      "id": "foresight-intelligence",
+      "repository": "Foresight-intelligence",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "foresight-link-sentinel",
+      "repository": "Foresight-link-sentinel",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "foresight-scenario-studio",
+      "repository": "Foresight-scenario-studio",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "pi-neural-4d-observatory",
+      "repository": "Pi-neural-4d-observatory",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "pfo-agent-economy",
+      "repository": "PFO-agent-economy",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "foresight-cyber-defense",
+      "repository": "Foresight-cyber-defense",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "hermes-hosting",
+      "repository": "Hermes-hosting",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    },
+    {
+      "id": "foresight-community",
+      "repository": "Foresight-community",
+      "branch": "main",
+      "deploymentUrl": null,
+      "deploymentStatus": "not-provisioned"
+    }
+  ]
+}
