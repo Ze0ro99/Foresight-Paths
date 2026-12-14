@@ -22,7 +22,7 @@ Store it as the Actions secret PORTAL_SYNC_READ_TOKEN in this parent repository.
 
 - Manual trigger: GitHub Actions → Sync nine specialist portal source snapshots → Run workflow.
 - Scheduled trigger: every six hours.
-- Each snapshot records source repository, branch, exact commit SHA, deployment URL, archive size and SHA-256 digest.
+- Each snapshot records source repository, branch, exact commit SHA, deployment status, optional Testnet deployment URL, archive size and SHA-256 digest.
 - Archives exclude Git metadata, environment files, build output, node_modules and common private-key file extensions. The workflow refuses export when a sensitive-looking tracked file is found.
 - Updates are pushed to sync/portal-source-snapshots and opened as a pull request into main. The workflow never merges or deploys it.
 
@@ -30,7 +30,7 @@ Store it as the Actions secret PORTAL_SYNC_READ_TOKEN in this parent repository.
 
 This is the TESTNET parent. The sync manifest records the isolated Testnet destination and Supabase project. It does not copy database rows, Pi receipts, entitlements, gifts, wallet balances, private keys or service credentials.
 
-- Testnet payment and entitlement operations remain owned by the Testnet platform.
+- Testnet payment execution remains disabled until its independent release gates pass; no Mainnet receipt, entitlement, gift, wallet balance or credential is copied.
 - Testnet records and credentials are never copied into this repository.
 - PFO/PFOs remain internal application points; source synchronization does not create, transfer or redeem them.
 
