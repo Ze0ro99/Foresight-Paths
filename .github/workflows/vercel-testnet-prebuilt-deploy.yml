@@ -78,30 +78,91 @@ jobs:
           fi
           echo "ready=true" >> "${GITHUB_OUTPUT}"
 
-      - name: Set up Node.js
+      - name: Reuse an exact READY Testnet deployment instead of creating a duplicate
+        id: existing
         if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true'
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          api="https://api.vercel.com/v6/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_ORG_ID}&target=production&limit=20&sha=${TARGET_SHA}"
+          for attempt in $(seq 1 18); do
+            response="$(curl --fail --silent --show-error --retry 2 --retry-delay 2 \
+              -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+              -H "Accept: application/json" \
+              "${api}")"
+            record="$(jq -r --arg sha "${TARGET_SHA}" '
+              [.deployments[]? | select((.meta.githubCommitSha // .gitSource.sha // "") == $sha)]
+              | sort_by(.created // .createdAt // 0)
+              | last // {}
+              | [(.id // ""), (.state // "")]
+              | @tsv
+            ' <<< "${response}")"
+            deployment_id="$(cut -f1 <<< "${record}")"
+            state="$(cut -f2 <<< "${record}")"
+
+            if [[ "${state}" == "READY" && -n "${deployment_id}" ]]; then
+              echo "::notice::Exact Testnet commit already has a READY Production deployment (${deployment_id}); skipping duplicate deployment."
+              echo "deploy=false" >> "${GITHUB_OUTPUT}"
+              echo "existing_deployment=${deployment_id}" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+
+            if [[ "${state}" == "ERROR" || "${state}" == "CANCELED" || "${state}" == "BLOCKED" ]]; then
+              echo "::error::An exact-commit Vercel deployment exists but ended in state ${state}. Refusing to create a duplicate automatically."
+              exit 1
+            fi
+
+            if [[ "${state}" == "BUILDING" || "${state}" == "INITIALIZING" || "${state}" == "QUEUED" ]]; then
+              if [[ "${attempt}" -eq 18 ]]; then
+                echo "::error::Vercel's exact-commit Git deployment remained ${state}; refusing to create a duplicate."
+                exit 1
+              fi
+              echo "Waiting for Vercel's existing Git deployment (${state}; attempt ${attempt}/18)."
+              sleep 10
+              continue
+            fi
+
+            if [[ "${attempt}" -lt 6 ]]; then
+              echo "Waiting for Vercel Git Integration to register this exact commit (attempt ${attempt}/6)."
+              sleep 10
+              continue
+            fi
+
+            echo "No exact-commit Production deployment appeared after six checks; proceeding with the single prebuilt deployment."
+            echo "deploy=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          done
+
+          echo "::error::Vercel deployment lookup did not reach a safe terminal result."
+          exit 1
+
+      - name: Set up Node.js
+        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true' && steps.existing.outputs.deploy == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install Vercel CLI
-        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true'
+        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true' && steps.existing.outputs.deploy == 'true'
         run: npm install --global vercel@latest
 
       - name: Pull Testnet Production settings
-        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true'
+        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true' && steps.existing.outputs.deploy == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment=production --token="${VERCEL_TOKEN}"
 
       - name: Build prebuilt Testnet Production output
-        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true'
+        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true' && steps.existing.outputs.deploy == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel build --prod --token="${VERCEL_TOKEN}"
 
       - name: Deploy prebuilt output to Testnet Production
-        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true'
+        if: steps.source.outputs.deploy == 'true' && steps.credentials.outputs.ready == 'true' && steps.existing.outputs.deploy == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel deploy --prebuilt --prod --token="${VERCEL_TOKEN}"
