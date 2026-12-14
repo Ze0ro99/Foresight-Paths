@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   normalizeUsgsFeatures,
   normalizeEonetEvents,
+  normalizeGdacsFeatures,
   classifyEonetHazard,
   toUsgsHazardPersistenceRows,
   toEonetHazardPersistenceRows,
@@ -186,4 +187,67 @@ test('persistence helpers reject malformed signal rows instead of storing them',
   assert.deepEqual(toUsgsHazardPersistenceRows([{ id: 'usgs-', source: 'USGS_Seismic' }], now), []);
   assert.deepEqual(toEonetHazardPersistenceRows([{ id: 'eonet-', source: 'NASA_EONET' }], now), []);
   assert.throws(() => normalizeUsgsFeatures([], 'not-a-clock'));
+});
+
+
+function gdacsFeature(eventId, overrides = {}) {
+  return {
+    ...overrides,
+    type: 'Feature',
+    geometry: {
+      type: 'Point',
+      coordinates: [35.25, 31.75],
+      ...overrides.geometry,
+    },
+    properties: {
+      eventid: eventId,
+      episodeid: '2',
+      eventtype: 'EQ',
+      iscurrent: true,
+      fromdate: recent,
+      datemodified: '2026-11-30T09:58:00',
+      alertlevel: 'Green',
+      name: 'Earthquake in Example Region',
+      country: 'Example Region',
+      reporturl: 'https://www.gdacs.org/report.aspx?eventid=' + eventId,
+      ...overrides.properties,
+    },
+  };
+}
+
+test('normalizes current GDACS point features and preserves provider alert category', () => {
+  const [record] = normalizeGdacsFeatures([gdacsFeature('12345')], now);
+  assert.equal(record.id, 'gdacs-12345-2');
+  assert.equal(record.eventType, 'EQ');
+  assert.equal(record.title, 'Earthquake in Example Region');
+  assert.equal(record.country, 'Example Region');
+  assert.equal(record.alertLevel, 'green');
+  assert.equal(record.lat, 31.75);
+  assert.equal(record.lng, 35.25);
+  assert.equal(record.occurredAt, recent);
+  assert.equal(record.observedAt, '2026-11-30T09:58:00.000Z');
+  assert.match(record.url, /^https:\/\/www\.gdacs\.org\//);
+});
+
+test('GDACS normalization rejects non-current, malformed and future-dated geometry', () => {
+  assert.deepEqual(normalizeGdacsFeatures([
+    gdacsFeature('not-current', { properties: { iscurrent: false } }),
+    gdacsFeature('polygon', { geometry: { type: 'Polygon', coordinates: [] } }),
+    gdacsFeature('bad-coordinates', { geometry: { type: 'Point', coordinates: [181, 10] } }),
+    gdacsFeature('future', { properties: { fromdate: '2026-11-30T11:00:00Z' } }),
+    gdacsFeature('bad-event-type', { properties: { eventtype: 'EARTHQUAKE' } }),
+    gdacsFeature('missing-event-id', { properties: { eventid: '' } }),
+    null,
+  ], now), []);
+});
+
+test('GDACS duplicates keep the most recently modified provider episode and output is bounded', () => {
+  const records = normalizeGdacsFeatures([
+    gdacsFeature('same', { properties: { datemodified: '2026-11-30T09:56:00' } }),
+    gdacsFeature('same', { properties: { datemodified: '2026-11-30T09:59:00', name: 'Updated event' } }),
+    gdacsFeature('another'),
+  ], now, 1);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].title, 'Updated event');
+  assert.equal(records[0].observedAt, '2026-11-30T09:59:00.000Z');
 });
