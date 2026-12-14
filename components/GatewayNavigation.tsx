@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Calculator, Globe, Network, ScanSearch, Shield, Store } from 'lucide-react';
+import { Calculator, Globe, Layers, Network, ScanSearch, Shield, Store } from 'lucide-react';
 import type { AppLocale } from '@/lib/types';
 
 const GATEWAYS = [
@@ -33,6 +33,13 @@ export default function GatewayNavigation({ locale }: { locale: AppLocale }) {
             <span>{label[ar ? 0 : 1]}</span>
           </a>
         ))}
+        <a
+          href="/portals"
+          className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-lg border border-cyan-300/25 bg-cyan-300/[0.06] px-3 py-2 text-[11px] font-semibold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-300/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300"
+        >
+          <Layers className="h-3.5 w-3.5 shrink-0 text-cyan-200" aria-hidden="true" />
+          <span>{ar ? 'شبكة البوابات' : 'Portal network'}</span>
+        </a>
       </div>
     </nav>
   );
