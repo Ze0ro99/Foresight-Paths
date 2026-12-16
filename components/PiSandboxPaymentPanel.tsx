@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { initializePiSdk } from '@/lib/pi-sdk-client';
+import { usePiSession } from './PiSessionProvider';
 
 type PiIdentity = { uid: string; username: string };
 type PaymentPlan = { id: string; amount: number; label: string };
@@ -50,6 +51,7 @@ async function postVerification(body: Record<string, string>): Promise<VerifyRes
 
 export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
   const ar = locale === 'ar';
+  const { setAuthenticatedSession, signOutAll } = usePiSession();
   const [sdkReady, setSdkReady] = useState(false);
   const [paymentReady, setPaymentReady] = useState(false);
   const [identity, setIdentity] = useState<PiIdentity | null>(null);
@@ -126,7 +128,7 @@ export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
 
   const refreshStatus = useCallback(async () => {
     const [authResponse, readinessResponse] = await Promise.all([
-      fetch('/api/pi/auth', { credentials: 'same-origin', cache: 'no-store' }),
+      fetch('/api/pi/session', { credentials: 'same-origin', cache: 'no-store' }),
       fetch('/api/pi/verify', { credentials: 'same-origin', cache: 'no-store' }),
     ]);
     const authPayload = await authResponse.json().catch(() => ({}));
@@ -209,6 +211,11 @@ export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
       }
 
       setIdentity(payload.user);
+      setAuthenticatedSession({
+        user: payload.user,
+        accessToken: auth.accessToken,
+        authMethod: 'appstudio',
+      });
       authenticatedRef.current = true;
       const hadIncompletePayment = pendingIncompleteRef.current.length > 0;
       if (hadIncompletePayment) {
@@ -226,7 +233,7 @@ export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
     } finally {
       setAuthBusy(false);
     }
-  }, [ar, drainIncompletePayments, queueIncompletePayment, sdkReady]);
+  }, [ar, drainIncompletePayments, queueIncompletePayment, sdkReady, setAuthenticatedSession]);
 
   const startPayment = useCallback(async (plan: PaymentPlan) => {
     if (authBusy || paymentBusy || recoveryPending || !paymentReady) return;
@@ -308,14 +315,14 @@ export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
   const signOut = useCallback(async () => {
     setAuthBusy(true);
     try {
-      await fetch('/api/pi/auth', { method: 'DELETE', credentials: 'same-origin' });
+      await signOutAll();
       authenticatedRef.current = false;
       setIdentity(null);
       setMessage(ar ? 'تم إنهاء جلسة Pi.' : 'Pi session signed out.');
     } finally {
       setAuthBusy(false);
     }
-  }, [ar]);
+  }, [ar, signOutAll]);
 
   const blocked = !sdkReady || !paymentReady || authBusy || paymentBusy || recoveryPending;
 

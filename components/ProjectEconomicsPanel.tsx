@@ -90,9 +90,9 @@ function ResultRow({
   emphasis?: boolean;
 }) {
   return (
-    <div className={`flex items-center justify-between gap-3 border-b border-white/[0.07] py-2.5 last:border-0 ${emphasis ? 'font-semibold text-white' : 'text-slate-300'}`}>
+    <div className={`flex items-center justify-between gap-3 border-b border-slate-200 py-2.5 last:border-0 dark:border-white/[0.07] ${emphasis ? 'font-semibold text-slate-950 dark:text-white' : 'text-slate-700 dark:text-slate-300'}`}>
       <span className="text-xs sm:text-sm">{labelText}</span>
-      <span className={`font-mono text-sm tabular-nums ${emphasis ? 'text-emerald-300' : 'text-slate-100'}`}>{value}</span>
+      <span className={`font-mono text-sm tabular-nums ${emphasis ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-slate-100'}`}>{value}</span>
     </div>
   );
 }
@@ -116,18 +116,18 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
       id="project-economics"
       aria-labelledby="project-economics-title"
       dir={ar ? 'rtl' : 'ltr'}
-      className="mx-4 my-4 rounded-xl border border-cyan-400/20 bg-[#0B1120] p-4 shadow-lg shadow-black/20 md:mx-6 md:p-5"
+      className="mx-4 my-4 rounded-2xl border border-cyan-500/20 bg-white p-4 text-slate-900 shadow-sm dark:border-cyan-400/20 dark:bg-[#0B1120] dark:text-white dark:shadow-lg dark:shadow-black/20 md:mx-6 md:p-5"
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="rounded-lg border border-cyan-300/20 bg-cyan-400/10 p-2 text-cyan-200">
+          <div className="rounded-lg border border-cyan-500/25 bg-cyan-500/10 p-2 text-cyan-700 dark:border-cyan-300/20 dark:bg-cyan-400/10 dark:text-cyan-200">
             <Calculator className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 id="project-economics-title" className="text-base font-bold text-white sm:text-lg">
+            <h2 id="project-economics-title" className="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
               {text('المشاريع والاقتصاد التشغيلي', 'Projects & operating economics')}
             </h2>
-            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-400">
+            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               {text(
                 'حاسبة مستقلة تعمل محلياً بعملة Pi فقط، لتقدير الإيرادات والتكاليف واختبار تحمّل المشروع.',
                 'An independent local calculator for Pi-denominated revenue, costs, and project stress testing.',
@@ -135,7 +135,7 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
             </p>
           </div>
         </div>
-        <span className="rounded-full border border-cyan-300/20 bg-cyan-300/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-cyan-200">
+        <span className="rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-cyan-700 dark:border-cyan-300/20 dark:bg-cyan-300/10 dark:text-cyan-200">
           {text('Pi فقط · محلي', 'PI ONLY · LOCAL')}
         </span>
       </div>
@@ -144,7 +144,7 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
         <div className="grid content-start gap-3 sm:grid-cols-2">
           {FIELDS.map(({ key, kind }) => (
             <label key={key} className="block">
-              <span className="mb-1.5 block text-xs font-medium text-slate-300">
+              <span className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
                 {label(key, ar)}
                 <span className="ms-1 text-[10px] text-slate-500">
                   {kind === 'pi' ? '(Pi)' : '(%)'}
@@ -158,15 +158,15 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
                 value={inputs[key]}
                 onChange={(event) => update(key, event.target.value)}
                 aria-label={label(key, ar)}
-                className="w-full rounded-lg border border-slate-700 bg-[#070B14] px-3 py-2.5 font-mono text-sm text-white outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 font-mono text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-[#070B14] dark:text-white dark:focus:border-cyan-400"
               />
             </label>
           ))}
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#080D17] px-3 py-2 sm:px-4">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-white/10 dark:bg-[#080D17] sm:px-4">
           <div className="mb-2 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold text-white">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               {text('ملخص الحساب', 'Calculation summary')}
             </h3>
             <span className="text-[10px] text-slate-500">
@@ -185,18 +185,18 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
                 />
               ))}
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                  <p className="text-[10px] text-slate-400">{text('هامش الربح', 'Net margin')}</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-cyan-200">{formatPercentBps(result.values.marginBps)}</p>
+                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">{text('هامش الربح', 'Net margin')}</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-cyan-700 dark:text-cyan-200">{formatPercentBps(result.values.marginBps)}</p>
                 </div>
-                <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
-                  <p className="text-[10px] text-slate-400">{text('هامش اختبار الضغط', 'Stress-test margin')}</p>
-                  <p className="mt-1 font-mono text-lg font-bold text-amber-200">{formatPercentBps(result.values.stressedMarginBps)}</p>
+                <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-white/[0.03]">
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">{text('هامش اختبار الضغط', 'Stress-test margin')}</p>
+                  <p className="mt-1 font-mono text-lg font-bold text-amber-700 dark:text-amber-200">{formatPercentBps(result.values.stressedMarginBps)}</p>
                 </div>
               </div>
             </>
           ) : (
-            <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-950/20 p-3 text-xs text-rose-200">
+            <div role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-800 dark:border-rose-400/30 dark:bg-rose-950/20 dark:text-rose-200">
               {text(
                 'تحقق من المبالغ: استخدم Pi بدقة تصل إلى 7 منازل عشرية، والنسب من 0 إلى 100 بدقتين عشريتين.',
                 'Check the inputs: Pi amounts allow up to 7 decimal places; percentages must be 0–100 with up to 2 decimals.',
@@ -206,7 +206,7 @@ export default function ProjectEconomicsPanel({ locale }: { locale: AppLocale })
         </div>
       </div>
 
-      <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/15 bg-amber-300/[0.05] p-3 text-[11px] leading-relaxed text-amber-100/80">
+      <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-900 dark:border-amber-300/15 dark:bg-amber-300/[0.05] dark:text-amber-100/80">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>
           {text(

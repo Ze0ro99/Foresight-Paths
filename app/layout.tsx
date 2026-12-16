@@ -4,6 +4,8 @@ import Script from 'next/script';
 import { headers } from 'next/headers';
 import { Analytics } from '@vercel/analytics/next';
 import PiAppStudioSignIn from '@/components/PiAppStudioSignIn';
+import { ThemeProvider } from '@/components/ThemeProvider';
+import { PiSessionProvider } from '@/components/PiSessionProvider';
 
 export const metadata: Metadata = {
   title: 'مرصد المسارات الاستشرافي — تحليل المخاطر الرقمية وسيناريو الاستقرار العالمي',
@@ -27,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className="dark" suppressHydrationWarning>
       <head>
         <Script
           id="pi-browser-sdk"
@@ -38,11 +40,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body
         suppressHydrationWarning
-        className="bg-[#07070B] text-[#F3F4F6] antialiased selection:bg-[#9333EA]/30 selection:text-white"
+        className="bg-[#F4F6FA] text-slate-900 dark:bg-[#07070B] dark:text-[#F3F4F6] antialiased selection:bg-[#9333EA]/30 selection:text-white"
       >
-        {children}
-        <PiAppStudioSignIn />
-        <Analytics />
+        <ThemeProvider>
+          <PiSessionProvider>
+            {children}
+            <PiAppStudioSignIn />
+            <Analytics />
+          </PiSessionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

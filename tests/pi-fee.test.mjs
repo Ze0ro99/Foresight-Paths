@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stroopsToPi } from '../lib/pi-fee.mjs';
+import { normalizeHorizonInt, stroopsToPi } from '../lib/pi-fee.mjs';
 
 test('converts string and numeric stroops to Pi without floating-point rounding', () => {
   assert.equal(stroopsToPi('0'), '0');
@@ -18,5 +18,15 @@ test('converts string and numeric stroops to Pi without floating-point rounding'
 test('rejects non-integer and unsafe fee representations', () => {
   for (const value of ['', '-1', '1.5', '1e7', 'NaN', ' 10', -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
     assert.throws(() => stroopsToPi(value), TypeError);
+  }
+});
+
+test('normalizes Horizon integer strings and safe numbers while rejecting unsafe values', () => {
+  assert.equal(normalizeHorizonInt(100000), '100000');
+  assert.equal(normalizeHorizonInt(27849173), '27849173');
+  assert.equal(normalizeHorizonInt('100000'), '100000');
+  assert.equal(normalizeHorizonInt(0), '0');
+  for (const invalid of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, '', ' 10', null, undefined]) {
+    assert.equal(normalizeHorizonInt(invalid), null);
   }
 });

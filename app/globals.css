@@ -1,11 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-display: "Cairo", "Noto Sans Arabic", "Segoe UI", system-ui, sans-serif;
     --font-body: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+    color-scheme: dark;
+  }
+
+  html.light {
+    color-scheme: light;
   }
 
   body {
@@ -13,6 +19,22 @@
     background-color: #07070B;
     color: #F3F4F6;
     letter-spacing: 0.01em;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.light body {
+    background-color: #F4F6FA;
+    color: #0F172A;
+  }
+
+  /* Ensure primary home workspace panels adapt cleanly in light mode while keeping spatial viewports sharp */
+  html.light .theme-adapt-shell {
+    background-color: #F4F6FA;
+    color: #0F172A;
+  }
+
+  html.light .theme-adapt-shell section:not([data-spatial-canvas="true"]) {
+    border-color: #CBD5E1;
   }
 
   h1, h2, h3, h4 {
@@ -30,9 +52,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.font-latin-math {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  direction: ltr;
-  unicode-bidi: isolate;
+@layer components {
+  .font-latin-math {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: match-parent;
+  }
 }

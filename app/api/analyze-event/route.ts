@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import { getGeminiModel } from '@/lib/gemini-config.mjs';
+import { getGeminiCandidateModels } from '@/lib/gemini-config.mjs';
 import { buildAiAnalysisQuality } from '@/lib/ai-analysis-quality.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -73,15 +73,45 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const model = getGeminiModel();
+  const candidateModels = getGeminiCandidateModels();
   const ai = new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: 12000,
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
   });
+
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const getApiStatus = (err: unknown): number | null => {
+    if (err && typeof err === 'object' && 'status' in err && typeof (err as { status?: unknown }).status === 'number') {
+      return (err as { status: number }).status;
+    }
+    return null;
+  };
+  const isAuthOrKeyError = (err: unknown): boolean => {
+    const status = getApiStatus(err);
+    const msg = err instanceof Error ? err.message : '';
+    return status === 401 || status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(msg);
+  };
+  const isRetryableTransientError = (err: unknown): boolean => {
+    const status = getApiStatus(err);
+    const msg = err instanceof Error ? err.message : '';
+    return (
+      status === 429 ||
+      status === 500 ||
+      status === 503 ||
+      status === 504 ||
+      /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|timeout/i.test(msg)
+    );
+  };
+  const shouldFallbackToNextModel = (err: unknown): boolean => {
+    if (isAuthOrKeyError(err)) return false;
+    const status = getApiStatus(err);
+    return status === 404 || status === 400 || isRetryableTransientError(err);
+  };
 
   const mode = body.mode === 'simulate_next' ? 'simulate_next' : 'analyze';
   const contextEvents = Array.isArray(body.contextEvents)
@@ -145,14 +175,24 @@ ${mathContext || '{}'}
 
 Separate the supplied input from your own inferences and uncertainties. Do not claim any client-provided source, timestamp, metric, or location was independently verified. Do not invent sources or citations. Return the full structured JSON analysis written strictly in ${targetLanguage}.`;
 
+  let model = candidateModels[0];
+  let lastError: unknown = null;
+
   try {
-    const response = await ai.models.generateContent({
-      model,
-      contents: targetPrompt,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseSchema: {
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+
+    outer: for (const candidate of candidateModels) {
+      model = candidate;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const startedAt = Date.now();
+        try {
+          response = await ai.models.generateContent({
+            model: candidate,
+            contents: targetPrompt,
+            config: {
+              systemInstruction,
+              responseMimeType: 'application/json',
+              responseSchema: {
           type: Type.OBJECT,
           properties: {
             title: { type: Type.STRING },
@@ -301,9 +341,31 @@ Separate the supplied input from your own inferences and uncertainties. Do not c
             'redTeamCounter',
             'filmScene',
           ],
-        },
-      },
-    });
+            },
+          },
+        });
+          break outer;
+        } catch (err) {
+          lastError = err;
+          if (isAuthOrKeyError(err)) {
+            throw err;
+          }
+          const elapsedMs = Date.now() - startedAt;
+          if (attempt === 0 && elapsedMs < 4000 && isRetryableTransientError(err)) {
+            await sleep(300);
+            continue;
+          }
+          if (shouldFallbackToNextModel(err)) {
+            break;
+          }
+          throw err;
+        }
+      }
+    }
+
+    if (!response) {
+      throw lastError ?? new Error('Gemini analysis failed across candidate models.');
+    }
 
     const rawText = response.text;
     if (!rawText) {
@@ -331,7 +393,48 @@ Separate the supplied input from your own inferences and uncertainties. Do not c
     return NextResponse.json({ analysis, analysisQuality });
   } catch (err) {
     const errorName = err instanceof Error ? err.name : 'UnknownError';
-    console.error('Gemini analysis request failed', { model, errorName });
+    const upstreamStatus = getApiStatus(err);
+    console.warn('Gemini analysis request failed', { model, errorName, upstreamStatus });
+
+    if (isAuthOrKeyError(err)) {
+      return NextResponse.json(
+        {
+          status: 'auth_error',
+          error:
+            locale === 'ar'
+              ? 'مفتاح Gemini API غير صالح أو يفتقر إلى الصلاحية. تحقق من الإعداد في Settings > Secrets.'
+              : 'Gemini API key is invalid or lacks permission. Verify GEMINI_API_KEY in Settings > Secrets.',
+        },
+        { status: upstreamStatus === 403 ? 403 : 400 }
+      );
+    }
+
+    if (upstreamStatus === 429) {
+      return NextResponse.json(
+        {
+          status: 'rate_limited',
+          error:
+            locale === 'ar'
+              ? 'تم تجاوز حصة الطلبات المؤقتة لواجهة Gemini (429). حاول مجدداً بعد قليل أو حدّث المفتاح.'
+              : 'Gemini API quota or rate limit exceeded (429). Retry shortly or check API key billing tier.',
+        },
+        { status: 429 }
+      );
+    }
+
+    if (upstreamStatus === 503 || upstreamStatus === 504) {
+      return NextResponse.json(
+        {
+          status: 'upstream_unavailable',
+          error:
+            locale === 'ar'
+              ? 'خدمة نموذج Gemini مزدحمة مؤقتاً (503). يرجى المحاولة مرة أخرى بعد لحظات.'
+              : 'Gemini model is temporarily experiencing high demand (503). Please retry shortly.',
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json(
       {
         status: 'upstream_error',

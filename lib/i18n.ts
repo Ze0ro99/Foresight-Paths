@@ -74,6 +74,14 @@ export interface FullUiCopy {
   tabProtocol: string;
   tabCloudAgent: string;
   tabFilm: string;
+  tabFeeRouter: string;
+  tabWorkbench: string;
+  tabMarketplace: string;
+  tabAppInspector: string;
+  tabGovernance: string;
+  privacyPolicyLabel: string;
+  termsOfUseLabel: string;
+  trademarkNotice: string;
   cloudAgentShort: string;
   autoSenseOn: string;
   autoSenseOff: string;
@@ -171,6 +179,14 @@ export const UI_COPY: Record<AppLocale, FullUiCopy> = {
     tabProtocol: 'بوابة Pi / x402 وخطط Pi Next',
     tabCloudAgent: 'SoloHost & Hermes السحابي (بدون حاسوب)',
     tabFilm: 'نص سيناريو الفيلم',
+    tabFeeRouter: 'محرك الرسوم التلقائي (Pi)',
+    tabWorkbench: 'تشغيل وإنشاء الوكلاء والأسواق',
+    tabMarketplace: 'سوق الوكلاء والعقود',
+    tabAppInspector: 'محلل روابط التطبيقات (SSRF)',
+    tabGovernance: 'المراقبة والحوكمة',
+    privacyPolicyLabel: 'سياسة الخصوصية',
+    termsOfUseLabel: 'شروط الاستخدام',
+    trademarkNotice: 'Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.',
     cloudAgentShort: 'تشغيل سحابي (SoloHost/Hermes)',
     autoSenseOn: 'استشعار دوري (كل 45 ثانية): فعّال',
     autoSenseOff: 'استشعار دوري: متوقف',
@@ -266,6 +282,14 @@ export const UI_COPY: Record<AppLocale, FullUiCopy> = {
     tabProtocol: 'Pi / x402 & Pi Next Plan',
     tabCloudAgent: 'Cloud SoloHost & Hermes (No PC)',
     tabFilm: 'Film Script',
+    tabFeeRouter: 'Fee Router (Pi-Only)',
+    tabWorkbench: 'Interactive Workbench & Markets',
+    tabMarketplace: 'Agent Marketplace',
+    tabAppInspector: 'App Link Inspector',
+    tabGovernance: 'Governance Monitor',
+    privacyPolicyLabel: 'Privacy Policy',
+    termsOfUseLabel: 'Terms of Use',
+    trademarkNotice: 'Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.',
     cloudAgentShort: 'Cloud SoloHost/Hermes',
     autoSenseOn: 'Periodic Polling (45s): ON',
     autoSenseOff: 'Periodic Polling: PAUSED',
@@ -361,6 +385,14 @@ export const UI_COPY: Record<AppLocale, FullUiCopy> = {
     tabProtocol: 'Passerelle Pi / x402 & Pi Next',
     tabCloudAgent: 'SoloHost & Hermes Cloud (Sans PC)',
     tabFilm: 'Scénario du Film',
+    tabFeeRouter: 'Routeur de Frais (Pi)',
+    tabWorkbench: 'Atelier Agents, Défense & Marchés',
+    tabMarketplace: 'Marché des Agents',
+    tabAppInspector: 'Inspecteur d’Apps',
+    tabGovernance: 'Gouvernance & Moniteur',
+    privacyPolicyLabel: 'Politique de Confidentialité',
+    termsOfUseLabel: 'Conditions d’Utilisation',
+    trademarkNotice: 'Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.',
     cloudAgentShort: 'SoloHost/Hermes Cloud',
     autoSenseOn: 'Interrogation périodique (45 s) : ACTIVE',
     autoSenseOff: 'Interrogation périodique : PAUSE',
@@ -456,6 +488,14 @@ export const UI_COPY: Record<AppLocale, FullUiCopy> = {
     tabProtocol: 'Gateway Pi / x402 & Pi Next',
     tabCloudAgent: 'SoloHost & Hermes Cloud (Tanpa PC)',
     tabFilm: 'Naskah Film',
+    tabFeeRouter: 'Router Biaya (Pi)',
+    tabWorkbench: 'Bengkel Agen, Siber & Pasar',
+    tabMarketplace: 'Marketplace Agen',
+    tabAppInspector: 'Pemeriksa Tautan App',
+    tabGovernance: 'Monitor & Tata Kelola',
+    privacyPolicyLabel: 'Kebijakan Privasi',
+    termsOfUseLabel: 'Ketentuan Penggunaan',
+    trademarkNotice: 'Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.',
     cloudAgentShort: 'SoloHost/Hermes Cloud',
     autoSenseOn: 'Polling Berkala (45 dtk): AKTIF',
     autoSenseOff: 'Polling Berkala: JEDA',
@@ -551,6 +591,14 @@ export const UI_COPY: Record<AppLocale, FullUiCopy> = {
     tabProtocol: 'Cổng Pi / x402 & Pi Next',
     tabCloudAgent: 'SoloHost & Hermes Cloud (Không Cần PC)',
     tabFilm: 'Kịch Bản Phim',
+    tabFeeRouter: 'Bộ Định Tuyến Phí (Pi)',
+    tabWorkbench: 'Trạm Thực Hành & Thị Trường',
+    tabMarketplace: 'Chợ Tác Nhân',
+    tabAppInspector: 'Kiểm Tra Liên Kết App',
+    tabGovernance: 'Giám Sát & Quản Trị',
+    privacyPolicyLabel: 'Chính Sách Quyền Riêng Tư',
+    termsOfUseLabel: 'Điều Khoản Sử Dụng',
+    trademarkNotice: 'Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.',
     cloudAgentShort: 'SoloHost/Hermes Cloud',
     autoSenseOn: 'Thăm dò định kỳ (45 giây): BẬT',
     autoSenseOff: 'Thăm dò định kỳ: TẠM DỪNG',

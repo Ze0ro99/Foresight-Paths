@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Play,
@@ -191,6 +191,15 @@ export default function FullScreenMapCanvas({
   const [timeRange, setTimeRange] = useState<TimeRangeKey>('all');
   const [regionView, setRegionView] = useState<RegionViewKey>('global');
   const [zoomMult, setZoomMult] = useState(1);
+  const [panOffset, setPanOffset] = useState({ dx: 0, dy: 0 });
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    origDx: number;
+    origDy: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, origDx: 0, origDy: 0 });
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [layers, setLayers] = useState<Record<MapLayerKey, boolean>>({
     live_events: true,
@@ -218,16 +227,16 @@ export default function FullScreenMapCanvas({
     [qClockMinuteTick]
   );
 
-  // Dynamic World Monitor camera viewBox calculation
+  // Dynamic World Monitor camera viewBox calculation with zoom + pan clamping
   const viewBox = useMemo(() => {
     const preset = REGION_VIEWBOX_PRESETS[regionView];
     const effectiveScale = Math.max(1, preset.baseScale * zoomMult);
     const vw = MAP_W / effectiveScale;
     const vh = MAP_H / effectiveScale;
-    const vx = Math.max(0, Math.min(MAP_W - vw, preset.centerX - vw / 2));
-    const vy = Math.max(0, Math.min(MAP_H - vh, preset.centerY - vh / 2));
+    const vx = Math.max(0, Math.min(MAP_W - vw, preset.centerX - vw / 2 + panOffset.dx));
+    const vy = Math.max(0, Math.min(MAP_H - vh, preset.centerY - vh / 2 + panOffset.dy));
     return { x: vx, y: vy, w: vw, h: vh };
-  }, [regionView, zoomMult]);
+  }, [regionView, zoomMult, panOffset]);
 
   // Unified collision avoidance across all visible layers: events, forecasts, encrypted nodes & global sensors
   const positionedPins = useMemo<PositionedPin[]>(() => {
@@ -504,6 +513,7 @@ export default function FullScreenMapCanvas({
               onChange={(e) => {
                 setRegionView(e.target.value as RegionViewKey);
                 setZoomMult(1);
+                setPanOffset({ dx: 0, dy: 0 });
               }}
               className="rounded border border-[#2B2856] bg-[#0C0D16] px-2 py-1 text-xs font-semibold text-white"
             >
@@ -515,10 +525,10 @@ export default function FullScreenMapCanvas({
             </select>
           </div>
 
-          <div className="hidden md:flex items-center gap-1 rounded border border-[#2B2856] bg-[#0C0D16] p-0.5">
+          <div className="flex items-center gap-1 rounded border border-[#2B2856] bg-[#0C0D16] p-0.5">
             <button
               type="button"
-              onClick={() => setZoomMult((z) => Math.min(2.4, Number((z + 0.3).toFixed(2))))}
+              onClick={() => setZoomMult((z) => Math.min(2.6, Number((z + 0.3).toFixed(2))))}
               aria-label="Zoom in map"
               className="rounded p-1 text-[#CBD5E1] hover:bg-[#191B38] hover:text-white"
             >
@@ -526,12 +536,31 @@ export default function FullScreenMapCanvas({
             </button>
             <button
               type="button"
-              onClick={() => setZoomMult((z) => Math.max(1, Number((z - 0.3).toFixed(2))))}
+              onClick={() =>
+                setZoomMult((z) => {
+                  const next = Math.max(1, Number((z - 0.3).toFixed(2)));
+                  if (next === 1) setPanOffset({ dx: 0, dy: 0 });
+                  return next;
+                })
+              }
               aria-label="Zoom out map"
               className="rounded p-1 text-[#CBD5E1] hover:bg-[#191B38] hover:text-white"
             >
               <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
+            {(zoomMult > 1 || panOffset.dx !== 0 || panOffset.dy !== 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setZoomMult(1);
+                  setPanOffset({ dx: 0, dy: 0 });
+                }}
+                aria-label="Reset map pan and zoom"
+                className="rounded p-1 text-[#A5B4FC] hover:bg-[#191B38] hover:text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -707,11 +736,47 @@ export default function FullScreenMapCanvas({
       </div>
 
       {/* Main Full-Screen Interactive Multi-Layer World Map */}
-      <div className="relative flex-1 w-full overflow-hidden bg-[#07070B]">
+      <div className="relative flex-1 w-full overflow-hidden bg-[#07070B]" data-spatial-canvas="true">
         <div
           dir="ltr"
           data-testid="full-screen-map"
-          className="relative h-full w-full overflow-x-auto overflow-y-hidden sm:overflow-hidden"
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement)?.closest('button, a, select')) return;
+            dragStateRef.current = {
+              active: true,
+              moved: false,
+              startX: e.clientX,
+              startY: e.clientY,
+              origDx: panOffset.dx,
+              origDy: panOffset.dy,
+            };
+          }}
+          onPointerMove={(e) => {
+            const st = dragStateRef.current;
+            if (!st.active) return;
+            const pxDx = e.clientX - st.startX;
+            const pxDy = e.clientY - st.startY;
+            if (!st.moved && Math.hypot(pxDx, pxDy) < 4) return;
+            st.moved = true;
+            const el = e.currentTarget;
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const scaleX = viewBox.w / rect.width;
+            const scaleY = viewBox.h / rect.height;
+            setPanOffset({
+              dx: st.origDx - pxDx * scaleX,
+              dy: st.origDy - pxDy * scaleY,
+            });
+          }}
+          onPointerUp={() => {
+            dragStateRef.current.active = false;
+          }}
+          onPointerCancel={() => {
+            dragStateRef.current.active = false;
+          }}
+          className={`relative h-full w-full touch-pan-y overflow-x-auto overflow-y-hidden sm:overflow-hidden ${
+            zoomMult > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+          }`}
         >
           <div className="relative h-full min-w-[780px] w-full sm:min-w-0">
             <svg

@@ -705,7 +705,7 @@ export default function ProtocolGatewayView({
               </div>
               <pre
                 dir="ltr"
-                className="mt-2 max-h-[200px] overflow-auto font-latin-math text-[11px] text-[#E0E7FF]"
+                className="mt-2 max-h-[200px] overflow-auto whitespace-pre-wrap break-words font-latin-math text-[11px] text-[#E0E7FF]"
               >
                 {lastResponseJson || ui.mcpPlaceholder}
               </pre>
@@ -718,7 +718,7 @@ export default function ProtocolGatewayView({
                 </div>
                 <pre
                   dir="ltr"
-                  className="mt-1.5 max-h-[140px] overflow-auto font-latin-math text-[11px] text-[#CBD5E1]"
+                  className="mt-1.5 max-h-[140px] overflow-auto whitespace-pre-wrap break-words font-latin-math text-[11px] text-[#CBD5E1]"
                 >
                   {lastHeaderDecoded}
                 </pre>
@@ -798,7 +798,7 @@ export default function ProtocolGatewayView({
             </div>
             <pre
               dir="ltr"
-              className="mt-2 max-h-[220px] overflow-auto font-latin-math text-[11px] text-[#E0E7FF]"
+              className="mt-2 max-h-[220px] overflow-auto whitespace-pre-wrap break-words font-latin-math text-[11px] text-[#E0E7FF]"
             >
               {sdkResponseJson || ui.sdkPlaceholder}
             </pre>
@@ -898,7 +898,13 @@ export default function ProtocolGatewayView({
                           : 'text-[#FBBF24]'
                       }`}
                     >
-                      {tr ? tr.sourceRepo : item.sourceRepo}
+                      {item.classification === 'official'
+                        ? locale === 'ar'
+                          ? 'معيار Pi الرسمي'
+                          : 'Official Pi Standard'
+                        : locale === 'ar'
+                        ? 'تصميم مجتمعي متقدم'
+                        : 'Community Architecture Blueprint'}
                     </span>
                   </div>
                   <p className="text-[#CBD5E1]">

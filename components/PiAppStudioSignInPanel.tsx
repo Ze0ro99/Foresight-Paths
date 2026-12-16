@@ -2,58 +2,44 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { initializePiSdk } from '@/lib/pi-sdk-client';
+import { usePiSession } from './PiSessionProvider';
 
 type ServerIdentity = { uid: string; username: string };
 
 export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
   const ar = locale === 'ar';
-  const [sdkReady, setSdkReady] = useState(false);
+  const {
+    user: globalUser,
+    sdkReady,
+    setAuthenticatedSession,
+    signOutAll,
+  } = usePiSession();
   const [busy, setBusy] = useState(false);
-  const [user, setUser] = useState<ServerIdentity | null>(null);
+  const [localUser, setLocalUser] = useState<ServerIdentity | null>(null);
   const [message, setMessage] = useState('');
   const [incompletePaymentFound, setIncompletePaymentFound] = useState(false);
 
+  const user = (globalUser?.uid ? globalUser : localUser) as ServerIdentity | null;
+
   const loadSession = useCallback(async () => {
     try {
-      const response = await fetch('/api/pi/auth', {
+      const response = await fetch('/api/pi/session', {
         cache: 'no-store',
         credentials: 'same-origin',
       });
       const payload = await response.json();
-      setUser(response.ok && payload.authenticated === true ? payload.user : null);
+      setLocalUser(response.ok && payload.authenticated === true ? payload.user : null);
     } catch {
-      setUser(null);
+      setLocalUser(null);
     }
   }, []);
 
   useEffect(() => {
-    let active = true;
-    let attempts = 0;
-    const timer = window.setInterval(() => {
-      attempts += 1;
-      if (!window.Pi) {
-        if (attempts >= 40) {
-          window.clearInterval(timer);
-          if (active) setMessage(ar ? 'افتح التطبيق من Pi Browser لتحميل Pi SDK.' : 'Open this app in Pi Browser to load the Pi SDK.');
-        }
-        return;
-      }
-      window.clearInterval(timer);
-      void initializePiSdk()
-        .then(async () => {
-          if (!active) return;
-          setSdkReady(true);
-          await loadSession();
-        })
-        .catch(() => {
-          if (active) setMessage(ar ? 'تعذرت تهيئة Pi SDK v2.' : 'Pi SDK v2 initialization failed.');
-        });
-    }, 200);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [ar, loadSession]);
+    const timer = window.setTimeout(() => {
+      void loadSession();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSession]);
 
   const signIn = async () => {
     if (!window.Pi || !sdkReady) {
@@ -78,10 +64,15 @@ export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
       if (!response.ok || payload.authenticated !== true || !payload.user?.uid || !payload.user?.username) {
         throw new Error(payload.error || 'App Studio could not verify this Pi account.');
       }
-      setUser(payload.user);
+      setLocalUser(payload.user);
+      setAuthenticatedSession({
+        user: payload.user,
+        accessToken: auth.accessToken,
+        authMethod: 'appstudio',
+      });
       setMessage(ar
-        ? 'تحققت هوية Pi من App Studio وأُنشئت جلسة آمنة.'
-        : 'App Studio verified the Pi identity and issued a secure session.');
+        ? 'تحققت هوية Pi وأُنشئت جلسة موحدة لجميع خدمات التطبيق.'
+        : 'Pi identity verified and unified across the entire app.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : (ar ? 'فشل تسجيل الدخول.' : 'Pi sign-in failed.'));
     } finally {
@@ -92,8 +83,8 @@ export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
   const signOut = async () => {
     setBusy(true);
     try {
-      await fetch('/api/pi/auth', { method: 'DELETE', credentials: 'same-origin' });
-      setUser(null);
+      await signOutAll();
+      setLocalUser(null);
       setMessage(ar ? 'تم إنهاء جلسة Pi.' : 'Pi session signed out.');
     } finally {
       setBusy(false);

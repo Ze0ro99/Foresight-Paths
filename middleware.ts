@@ -2,17 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export function middleware(request: NextRequest) {
   const nonce = btoa(crypto.randomUUID());
+  const devEvalDirective = process.env.NODE_ENV !== 'production' ? " 'unsafe-eval'" : '';
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     "form-action 'self'",
-    `script-src 'self' 'nonce-${nonce}' https://sdk.minepi.com`,
+    `script-src 'self' 'nonce-${nonce}'${devEvalDirective} https://sdk.minepi.com`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://socialchain.app https://mlrbbnjoczpfmbgewgrm.supabase.co",
-    "frame-ancestors 'self' https://appstudio-u7cm9zhmha0ruwv8.piappengine.com https://*.pinet.com https://*.minepi.com",
+    "frame-ancestors 'self' https://aistudio.google.com https://appstudio-u7cm9zhmha0ruwv8.piappengine.com https://*.pinet.com https://*.minepi.com",
     "upgrade-insecure-requests",
   ].join('; ');
 

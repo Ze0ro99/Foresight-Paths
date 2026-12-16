@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { resolveSupabaseReadKey, resolveSupabaseUrl } from '@/lib/supabase-config.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +13,7 @@ const TABLES = {
 
 async function readTable<T>(base: string, key: string, table: string): Promise<T[]> {
   const response = await fetch(`${base}/rest/v1/${table}`, {
-    headers: { apikey: key, Accept: 'application/json' },
+    headers: { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/json' },
     signal: AbortSignal.timeout(5000),
     next: { revalidate: 60 },
   });
@@ -21,8 +22,8 @@ async function readTable<T>(base: string, key: string, table: string): Promise<T
 }
 
 export async function GET() {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const base = resolveSupabaseUrl();
+  const key = resolveSupabaseReadKey();
   if (!base || !key) {
     return NextResponse.json(
       { status: 'unconfigured', message: 'Supabase preview configuration is missing.' },

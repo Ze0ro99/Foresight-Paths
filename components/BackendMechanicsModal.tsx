@@ -21,12 +21,22 @@ import RiskAgentGeneratorView from './RiskAgentGeneratorView';
 import ProtocolGatewayView from './ProtocolGatewayView';
 import CloudAgentView from './CloudAgentView';
 import FilmScenarioView from './FilmScenarioView';
+import FeeRouterStudio from './FeeRouterStudio';
+import MarketplaceHub from './MarketplaceHub';
+import AppLinkInspector from './AppLinkInspector';
+import GovernanceMonitorPanel from './GovernanceMonitorPanel';
+import AgentWorkbenchStudio from './AgentWorkbenchStudio';
 
 export type BackendTab =
+  | 'workbench'
   | 'semiotics'
   | 'ach'
   | 'risk_gen'
   | 'protocol'
+  | 'fee_router'
+  | 'marketplace'
+  | 'app_inspector'
+  | 'governance'
   | 'cloud_agent'
   | 'film';
 
@@ -87,6 +97,8 @@ export default function BackendMechanicsModal({
 }: BackendMechanicsModalProps) {
   const copy = UI_COPY[locale];
 
+  const [workbenchSlug, setWorkbenchSlug] = React.useState<string | null>(null);
+
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -99,6 +111,11 @@ export default function BackendMechanicsModal({
   if (!open) return null;
 
   const tabs: { id: BackendTab; label: string }[] = [
+    { id: 'workbench', label: copy.tabWorkbench },
+    { id: 'fee_router', label: copy.tabFeeRouter },
+    { id: 'marketplace', label: copy.tabMarketplace },
+    { id: 'app_inspector', label: copy.tabAppInspector },
+    { id: 'governance', label: copy.tabGovernance },
     { id: 'semiotics', label: copy.tabSemiotics },
     { id: 'ach', label: copy.tabAch },
     { id: 'risk_gen', label: copy.tabRiskGen },
@@ -116,22 +133,34 @@ export default function BackendMechanicsModal({
     >
       <div className="flex max-h-[92vh] w-full max-w-[1400px] flex-col overflow-hidden rounded-lg border border-[#312E81] bg-[#07070B] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2B2856] bg-[#0B0B14] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <SlidersHorizontal className="h-4 w-4 text-[#C084FC]" aria-hidden="true" />
-            <h2
-              id="backend-mechanics-title"
-              className="text-base font-bold text-white"
+        <div className="flex flex-col gap-3 border-b border-[#2B2856] bg-[#0B0B14] px-5 py-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#C084FC]" aria-hidden="true" />
+              <h2
+                id="backend-mechanics-title"
+                className="truncate text-sm sm:text-base font-bold text-white"
+              >
+                {copy.backendModalTitle}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={copy.closeLabel}
+              className="shrink-0 rounded-md border border-[#2B2856] bg-[#101124] p-1.5 text-[#A5B4FC] hover:border-[#E11D48] hover:text-white"
             >
-              {copy.backendModalTitle}
-            </h2>
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div role="tablist" aria-label={copy.backendModalTitle} className="flex flex-wrap items-center gap-1.5">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
+                role="tab"
+                aria-selected={activeTab === t.id}
                 onClick={() => onChangeTab(t.id)}
                 className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                   activeTab === t.id
@@ -143,15 +172,6 @@ export default function BackendMechanicsModal({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={copy.closeLabel}
-            className="rounded-md border border-[#2B2856] bg-[#101124] p-1.5 text-[#A5B4FC] hover:border-[#E11D48] hover:text-white"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
         </div>
 
         {/* Body */}
@@ -217,6 +237,30 @@ export default function BackendMechanicsModal({
               }}
             />
           )}
+
+          {activeTab === 'workbench' && (
+            <AgentWorkbenchStudio
+              key={workbenchSlug || 'default'}
+              locale={locale}
+              initialSlug={workbenchSlug}
+            />
+          )}
+
+          {activeTab === 'fee_router' && <FeeRouterStudio locale={locale} />}
+
+          {activeTab === 'marketplace' && (
+            <MarketplaceHub
+              locale={locale}
+              onInvokeInWorkbench={(slug) => {
+                setWorkbenchSlug(slug);
+                onChangeTab('workbench');
+              }}
+            />
+          )}
+
+          {activeTab === 'app_inspector' && <AppLinkInspector locale={locale} />}
+
+          {activeTab === 'governance' && <GovernanceMonitorPanel locale={locale} />}
 
           {activeTab === 'film' && (
             <FilmScenarioView

@@ -45,8 +45,9 @@ import CisaKevPanel from './CisaKevPanel';
 import TestnetReadinessPanel from './TestnetReadinessPanel';
 import LinkScannerPanel from './LinkScannerPanel';
 import AgentMarketplacePanel from './AgentMarketplacePanel';
-import GatewayNavigation from './GatewayNavigation';
+import GatewayNavigation, { type WorkspaceViewTab } from './GatewayNavigation';
 import ProjectEconomicsPanel from './ProjectEconomicsPanel';
+import ObsidianMindGraph from './portals/ObsidianMindGraph';
 import { getMapPresentation } from '@/lib/presentation-mode.mjs';
 
 export default function ResearchWorkspace() {
@@ -78,6 +79,7 @@ export default function ResearchWorkspace() {
   const [qClockMinuteTick, setQClockMinuteTick] = useState(() =>
     new Date().getUTCMinutes()
   );
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState<WorkspaceViewTab>('all');
 
   useEffect(() => {
     document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
@@ -604,7 +606,7 @@ export default function ResearchWorkspace() {
   };
 
   return (
-    <div className="min-h-screen bg-[#07070B] text-[#F3F4F6]">
+    <div className="theme-adapt-shell min-h-screen bg-[#F4F6FA] text-slate-900 dark:bg-[#07070B] dark:text-[#F3F4F6]">
       <TopNav
         locale={locale}
         onChangeLocale={setLocale}
@@ -620,15 +622,19 @@ export default function ResearchWorkspace() {
         }}
         onOpenAddEvent={() => setIsAddModalOpen(true)}
       />
-      <GatewayNavigation locale={locale} />
+      <GatewayNavigation
+        locale={locale}
+        activeTab={activeWorkspaceTab}
+        onSelectTab={setActiveWorkspaceTab}
+      />
 
-      {senseCoverageNote && (
+      {senseCoverageNote && (activeWorkspaceTab === 'all' || activeWorkspaceTab === 'map') && (
         <section
           aria-label={locale === 'ar' ? 'تغطية مصادر الرصد' : 'Global signal source coverage'}
-          className="mx-4 mt-3 rounded-md border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:mx-6"
+          className="mx-4 mt-3 rounded-md border border-slate-300 bg-white px-4 py-3 text-xs text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/[0.03] dark:text-white/80 md:mx-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold text-white/90">
+            <p className="font-semibold text-slate-900 dark:text-white">
               {locale === 'ar' ? 'تغطية المصادر: جزئية' : 'Source coverage: partial'}
             </p>
             {senseSourceCounts && (
@@ -642,47 +648,74 @@ export default function ResearchWorkspace() {
       )}
 
       {/* Primary Experience: Full-Screen Interactive World Map */}
-      <main id="global-intelligence">
-        <FullScreenMapCanvas
-          locale={locale}
-          isProMode={isProMode}
-          events={mapPresentation.events}
-          forecasts={mapPresentation.forecasts}
-          geodesicArcs={mapPresentation.geodesicArcs}
-          globalSignals={globalSignals}
-          lastSenseUtc={lastSenseUtc}
-          isSensingNow={isSensingNow}
-          autoSenseEnabled={autoSenseEnabled}
-          onToggleAutoSense={() => setAutoSenseEnabled((v) => !v)}
-          onSenseNow={() => void handleSenseNow()}
-          onOpenCloudAgents={() => {
-            setIsProMode(true);
-            setBackendTab('cloud_agent');
-            setIsBackendOpen(true);
-          }}
-          qClockMinuteTick={qClockMinuteTick}
-          selectedItem={selectedItem}
-          onSelectItem={setSelectedItem}
-          isStreaming={effectiveStreaming}
-          onToggleStream={() => {
-            if (remainingSeedEvents.length === 0) return;
-            setIsStreaming((v) => !v);
-          }}
-          onStepForward={handleStepForward}
-          onResetTimeline={handleResetTimeline}
-          onSimulateAiEvent={handleSimulateAiEvent}
-          isSimulatingAi={isAnalyzingAi}
-          hasMoreSeedEvents={remainingSeedEvents.length > 0}
-        />
-      </main>
+      {(activeWorkspaceTab === 'all' || activeWorkspaceTab === 'map') && (
+        <main id="global-intelligence">
+          <FullScreenMapCanvas
+            locale={locale}
+            isProMode={isProMode}
+            events={mapPresentation.events}
+            forecasts={mapPresentation.forecasts}
+            geodesicArcs={mapPresentation.geodesicArcs}
+            globalSignals={globalSignals}
+            lastSenseUtc={lastSenseUtc}
+            isSensingNow={isSensingNow}
+            autoSenseEnabled={autoSenseEnabled}
+            onToggleAutoSense={() => setAutoSenseEnabled((v) => !v)}
+            onSenseNow={() => void handleSenseNow()}
+            onOpenCloudAgents={() => {
+              setIsProMode(true);
+              setBackendTab('cloud_agent');
+              setIsBackendOpen(true);
+            }}
+            qClockMinuteTick={qClockMinuteTick}
+            selectedItem={selectedItem}
+            onSelectItem={setSelectedItem}
+            isStreaming={effectiveStreaming}
+            onToggleStream={() => {
+              if (remainingSeedEvents.length === 0) return;
+              setIsStreaming((v) => !v);
+            }}
+            onStepForward={handleStepForward}
+            onResetTimeline={handleResetTimeline}
+            onSimulateAiEvent={handleSimulateAiEvent}
+            isSimulatingAi={isAnalyzingAi}
+            hasMoreSeedEvents={remainingSeedEvents.length > 0}
+          />
+        </main>
+      )}
 
-      <LiveNewsPanel locale={locale} />
-      <MarketIndicatorsPanel locale={locale} />
-      <CisaKevPanel locale={locale} />
-      <ProjectEconomicsPanel locale={locale} />
-      <LinkScannerPanel locale={locale} />
-      <AgentMarketplacePanel locale={locale} />
-      <TestnetReadinessPanel locale={locale} />
+      {(activeWorkspaceTab === 'all' || activeWorkspaceTab === 'obsidian') && (
+        <section id="obsidian-mind" className="mx-4 my-4 md:mx-6">
+          <ObsidianMindGraph
+            locale={locale}
+            events={localizedEvents}
+            globalSignals={globalSignals}
+            probabilities={probabilities}
+          />
+        </section>
+      )}
+
+      {(activeWorkspaceTab === 'all' || activeWorkspaceTab === 'markets_news') && (
+        <>
+          <LiveNewsPanel locale={locale} />
+          <MarketIndicatorsPanel locale={locale} />
+        </>
+      )}
+
+      {(activeWorkspaceTab === 'all' || activeWorkspaceTab === 'security_links') && (
+        <>
+          <CisaKevPanel locale={locale} />
+          <LinkScannerPanel locale={locale} />
+        </>
+      )}
+
+      {(activeWorkspaceTab === 'all' || activeWorkspaceTab === 'projects_agents') && (
+        <>
+          <ProjectEconomicsPanel locale={locale} />
+          <AgentMarketplacePanel locale={locale} />
+          <TestnetReadinessPanel locale={locale} />
+        </>
+      )}
 
       {apiError && (
         <div
