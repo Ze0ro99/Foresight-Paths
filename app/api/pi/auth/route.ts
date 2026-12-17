@@ -17,6 +17,18 @@ function hasSameOrigin(req: NextRequest) {
 
 function noStore(response: NextResponse) {
   response.headers.set('Cache-Control', 'no-store, private');
+  response.headers.set('Vary', 'Cookie');
+  return response;
+}
+
+function clearSessionCookie(response: NextResponse) {
+  response.cookies.set(PI_APP_SESSION_COOKIE, '', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    path: '/',
+    maxAge: 0,
+  });
   return response;
 }
 
@@ -33,11 +45,38 @@ export async function GET(req: NextRequest) {
     return noStore(NextResponse.json({ authenticated: false }, { status: 401 }));
   }
 
-  return noStore(NextResponse.json({
-    authenticated: true,
-    user: { uid: session.uid, username: session.username },
-    expiresAt: session.expiresAt,
-  }));
+  try {
+    // A valid encrypted cookie is not sufficient by itself: re-check the
+    // stored Pi access token with the authoritative Platform API on reads.
+    const verified = await verifyPiAccessToken(session.sessionToken);
+    if (verified.uid !== session.uid || verified.username !== session.username) {
+      return clearSessionCookie(noStore(NextResponse.json(
+        { authenticated: false, error: 'Pi session identity changed.' },
+        { status: 401 },
+      )));
+    }
+
+    return noStore(NextResponse.json({
+      authenticated: true,
+      user: verified,
+      expiresAt: session.expiresAt,
+    }));
+  } catch (error) {
+    const status = error instanceof PiAppStudioAuthError ? error.status : 503;
+    if (status === 400 || status === 401) {
+      return clearSessionCookie(noStore(NextResponse.json(
+        { authenticated: false, error: 'Pi session could not be verified.' },
+        { status: 401 },
+      )));
+    }
+
+    // Preserve a valid cookie during a transient upstream outage; callers
+    // receive an unavailable response instead of a false authenticated state.
+    return noStore(NextResponse.json(
+      { authenticated: false, error: 'Pi identity verification is temporarily unavailable.' },
+      { status: 503 },
+    ));
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -105,12 +144,6 @@ export async function DELETE(req: NextRequest) {
   }
 
   const response = NextResponse.json({ authenticated: false });
-  response.cookies.set(PI_APP_SESSION_COOKIE, '', {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    path: '/',
-    maxAge: 0,
-  });
+  clearSessionCookie(response);
   return noStore(response);
 }

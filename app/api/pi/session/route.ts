@@ -3,54 +3,102 @@ import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
 } from '@/lib/pi-appstudio-session.mjs';
+import {
+  PiAppStudioAuthError,
+  verifyPiAccessToken,
+} from '@/lib/pi-appstudio-auth.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const PI_OAUTH_SESSION_COOKIE = 'foresight_pi_oauth_session';
 
-export async function GET(req: NextRequest) {
-  const secret = process.env.PI_APP_SESSION_SECRET;
-  if (secret && secret.length >= 32) {
-    const appCookie = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
-    if (appCookie) {
-      const appSession = openPiAppStudioSession(appCookie, secret);
-      if (appSession) {
-        return NextResponse.json(
-          {
-            authenticated: true,
-            method: 'appstudio',
-            user: { uid: appSession.uid, username: appSession.username },
-            expiresAt: appSession.expiresAt,
-          },
-          { headers: { 'Cache-Control': 'no-store, private' } }
-        );
-      }
+function noStore(response: NextResponse) {
+  response.headers.set('Cache-Control', 'no-store, private');
+  response.headers.set('Vary', 'Cookie');
+  return response;
+}
+
+function clearCookie(response: NextResponse, name: string) {
+  response.cookies.set(name, '', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    path: '/',
+    maxAge: 0,
+  });
+  return response;
+}
+
+async function verifiedSessionResponse(
+  cookieValue: string,
+  secret: string,
+  cookieName: string,
+  method: 'appstudio' | 'oauth',
+) {
+  const session = openPiAppStudioSession(cookieValue, secret);
+  if (!session) return null;
+
+  try {
+    // Never report authenticated from the locally encrypted cookie alone.
+    const verified = await verifyPiAccessToken(session.sessionToken);
+    if (verified.uid !== session.uid || verified.username !== session.username) {
+      throw new PiAppStudioAuthError('Pi session identity changed.', 401);
     }
 
-    const oauthCookie = req.cookies.get(PI_OAUTH_SESSION_COOKIE)?.value;
-    if (oauthCookie) {
-      const oauthSession = openPiAppStudioSession(oauthCookie, secret);
-      if (oauthSession) {
-        return NextResponse.json(
-          {
-            authenticated: true,
-            method: 'oauth',
-            user: { uid: oauthSession.uid, username: oauthSession.username },
-            expiresAt: oauthSession.expiresAt,
-          },
-          { headers: { 'Cache-Control': 'no-store, private' } }
-        );
-      }
+    return noStore(NextResponse.json({
+      authenticated: true,
+      method,
+      user: verified,
+      expiresAt: session.expiresAt,
+    }));
+  } catch (error) {
+    const status = error instanceof PiAppStudioAuthError ? error.status : 503;
+    if (status === 400 || status === 401) {
+      return clearCookie(noStore(NextResponse.json({
+        authenticated: false,
+        method: null,
+        user: null,
+      }, { status: 401 })), cookieName);
     }
-  }
 
-  return NextResponse.json(
-    {
+    // Upstream outages are not treated as successful sign-in and do not
+    // silently fall back to a second cookie/session.
+    return noStore(NextResponse.json({
       authenticated: false,
       method: null,
       user: null,
-    },
-    { headers: { 'Cache-Control': 'no-store, private' } }
-  );
+      error: 'Pi identity verification is temporarily unavailable.',
+    }, { status: 503 }));
+  }
+}
+
+export async function GET(req: NextRequest) {
+  const secret = process.env.PI_APP_SESSION_SECRET;
+  if (!secret || secret.length < 32) {
+    return noStore(NextResponse.json({
+      authenticated: false,
+      method: null,
+      user: null,
+    }));
+  }
+
+  const appCookie = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
+  if (appCookie) {
+    const response = await verifiedSessionResponse(appCookie, secret, PI_APP_SESSION_COOKIE, 'appstudio');
+    if (response) return response;
+  }
+
+  const oauthCookie = req.cookies.get(PI_OAUTH_SESSION_COOKIE)?.value;
+  if (oauthCookie) {
+    const response = await verifiedSessionResponse(oauthCookie, secret, PI_OAUTH_SESSION_COOKIE, 'oauth');
+    if (response) return response;
+  }
+
+  // Preserve the existing HTTP 200 contract for "no signed-in user".
+  return noStore(NextResponse.json({
+    authenticated: false,
+    method: null,
+    user: null,
+  }));
 }
