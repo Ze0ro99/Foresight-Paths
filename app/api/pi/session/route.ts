@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       authenticated: false,
       method: null,
       user: null,
-    }, { status: 401 }));
+    }));
   }
 
   const appCookie = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
@@ -95,9 +95,10 @@ export async function GET(req: NextRequest) {
     if (response) return response;
   }
 
+  // Preserve the existing HTTP 200 contract for "no signed-in user".
   return noStore(NextResponse.json({
     authenticated: false,
     method: null,
     user: null,
-  }, { status: 401 }));
+  }));
 }
