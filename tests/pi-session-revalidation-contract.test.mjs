@@ -31,6 +31,11 @@ test('the compatibility session endpoint also verifies app and OAuth cookies aga
   assert.match(route, /PI_OAUTH_SESSION_COOKIE/);
 });
 
+test('a missing session preserves the existing HTTP 200 unauthenticated response contract', async () => {
+  const route = await read('../app/api/pi/session/route.ts');
+  assert.match(route, /return noStore\(NextResponse\.json\(\{\s*authenticated: false,\s*method: null,\s*user: null,\s*\}\)\);/);
+});
+
 test('authentication responses are private, non-cacheable and vary by cookie', async () => {
   const auth = await read('../app/api/pi/auth/route.ts');
   const session = await read('../app/api/pi/session/route.ts');
