@@ -1,6 +1,6 @@
 # Nine-repository source synchronization
 
-This repository owns the TESTNET application boundary. The nine specialist repositories are independent source repositories. This workflow reads their main branches and proposes checksum-verified source snapshots through a pull request.
+This repository owns the TESTNET application boundary. The nine specialist repositories are independent source repositories. This workflow reads only the per-portal branch explicitly approved in the Testnet registry and proposes checksum-verified source snapshots through a pull request.
 
 ## One-time GitHub configuration
 
@@ -22,7 +22,8 @@ Store it as the Actions secret PORTAL_SYNC_READ_TOKEN in this parent repository.
 
 - Manual trigger: GitHub Actions → Sync nine specialist portal source snapshots → Run workflow.
 - Scheduled trigger: every six hours.
-- Each snapshot records source repository, branch, exact commit SHA, deployment status, optional Testnet deployment URL, archive size and SHA-256 digest.
+- Eight specialist repositories are read from their dedicated `testnet` branches. PFO Wallet has no separate `testnet` branch, so its network-neutral code is read from `main` only while its deployment URL points to the dedicated Testnet Vercel project and the registry records `shared-code-with-dedicated-testnet-environment`.
+- Each snapshot records source repository, selected branch, exact commit SHA, deployment status, optional Testnet deployment URL, archive size and SHA-256 digest.
 - Archives exclude Git metadata, environment files, build output, node_modules and common private-key file extensions. The workflow refuses export when a sensitive-looking tracked file is found.
 - Updates are pushed to sync/portal-source-snapshots and opened as a pull request into main. The workflow never merges or deploys it.
 
