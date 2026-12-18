@@ -40,64 +40,64 @@
       "repository": "Ze0ro99/PFO-wallet",
       "branch": "main",
       "deploymentUrl": "https://pfo-wallet-testnet-portal.vercel.app",
-      "deploymentStatus": "testnet-wallet-deployment-ready",
+      "deploymentStatus": "testnet-deployment-ready",
       "sourceMode": "shared-code-with-dedicated-testnet-environment"
     },
     {
       "id": "foresight-intelligence",
       "repository": "Ze0ro99/Foresight-intelligence",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://foresight-intelligence-preview-enwnlhxwd-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "foresight-link-sentinel",
       "repository": "Ze0ro99/Foresight-link-sentinel",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://foresight-link-sentinel-preview-pcsxuv38c-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "foresight-scenario-studio",
       "repository": "Ze0ro99/Foresight-scenario-studio",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://foresight-scenario-studio-preview-q3mep95rd-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "pi-neural-4d-observatory",
       "repository": "Ze0ro99/Pi-neural-4d-observatory",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://pi-neural-4d-observatory-preview-6fsqt1ql9-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "pfo-agent-economy",
       "repository": "Ze0ro99/PFO-agent-economy",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://pfo-agent-economy-preview-f831iekc3-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "foresight-cyber-defense",
       "repository": "Ze0ro99/Foresight-cyber-defense",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://foresight-cyber-defense-preview-nsasn2qmi-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "hermes-hosting",
       "repository": "Ze0ro99/Hermes-hosting",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://hermes-hosting-preview-kznuzwxdt-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     },
     {
       "id": "foresight-community",
       "repository": "Ze0ro99/Foresight-community",
       "branch": "testnet",
-      "deploymentUrl": null,
-      "deploymentStatus": "not-provisioned"
+      "deploymentUrl": "https://foresight-community-preview-hvf1lgg17-ze0ro99s-projects.vercel.app",
+      "deploymentStatus": "testnet-preview-ready"
     }
   ]
 }

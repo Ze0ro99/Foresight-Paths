@@ -41,7 +41,11 @@ export function validateRegistry(registry) {
     if (target.network !== 'testnet' && portal.sourceMode) throw new Error('A Testnet-only source override is not permitted in Mainnet.');
     if (target.network === 'mainnet' && (!portal.deploymentUrl || !portal.deploymentUrl.startsWith('https://'))) throw new Error('Mainnet portal deployment URL is required.');
     if (target.network === 'testnet' && portal.deploymentUrl === null && portal.deploymentStatus !== 'not-provisioned') throw new Error('Unprovisioned Testnet portal status is invalid.');
-    if (target.network === 'testnet' && portal.deploymentUrl !== null && (!portal.deploymentUrl.startsWith('https://') || portal.deploymentStatus !== 'testnet-wallet-deployment-ready')) throw new Error('Testnet deployment mapping is invalid.');
+    if (target.network === 'testnet' && portal.deploymentUrl !== null) {
+      if (!portal.deploymentUrl.startsWith('https://')) throw new Error('Testnet deployment URL must use HTTPS.');
+      const expectedStatus = portal.id === 'pfo-wallet' ? 'testnet-deployment-ready' : 'testnet-preview-ready';
+      if (portal.deploymentStatus !== expectedStatus) throw new Error('Testnet deployment status is invalid for ' + portal.id + '.');
+    }
     ids.add(portal.id);
     repos.add(portal.repository);
   }
