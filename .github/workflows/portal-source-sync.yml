@@ -48,7 +48,7 @@ jobs:
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Snapshot the current portal main branches
+      - name: Snapshot the network-approved per-portal source branches
         if: steps.access.outputs.ready == 'true'
 
         env:
@@ -79,7 +79,7 @@ jobs:
 
           This PR imports immutable, checksum-verified source archives from the nine specialist repositories listed in config/portal-repositories.json.
 
-          - Source branch: main in each specialist repository.
+          - Source branch: explicit per-portal mapping. Eight specialist repositories use their isolated `testnet` branch; PFO Wallet uses its network-neutral `main` branch only through the dedicated Testnet deployment configuration recorded in the registry.
           - Application target: this Testnet repository's main branch.
           - No source archive is executed, installed, or loaded into the application.
           - Runtime integration, dependency reconciliation, UI routing, auth/session handoff, and end-to-end tests remain separate review gates.

@@ -12,6 +12,17 @@ test('the Testnet registry contains exactly nine unique specialist repositories'
   assert.equal(new Set(registry.portals.map((portal) => portal.id)).size, 9);
 });
 
+test('Testnet reads Testnet source branches and keeps the wallet on its dedicated Testnet deployment', () => {
+  assert.equal(registry.synchronization.sourceBranch, 'per-portal-explicit');
+  const wallet = registry.portals.find((portal) => portal.id === 'pfo-wallet');
+  assert.equal(wallet.branch, 'main');
+  assert.equal(wallet.sourceMode, 'shared-code-with-dedicated-testnet-environment');
+  assert.equal(wallet.deploymentUrl, 'https://pfo-wallet-testnet-portal.vercel.app');
+  for (const portal of registry.portals.filter((item) => item.id !== 'pfo-wallet')) {
+    assert.equal(portal.branch, 'testnet', portal.id);
+  }
+});
+
 test('Testnet has its own project and gated payment authority', () => {
   assert.equal(registry.destination.network, 'testnet');
   assert.equal(registry.destination.supabaseProject, 'mlrbbnjoczpfmbgewgrm');

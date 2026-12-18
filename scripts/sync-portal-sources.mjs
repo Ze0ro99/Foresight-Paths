@@ -24,8 +24,8 @@ export function validateRegistry(registry) {
   if (target.network === 'mainnet' && target.paymentAuthority !== 'central-mainnet-platform') throw new Error('Mainnet payment authority is invalid.');
   if (target.network === 'testnet' && target.paymentAuthority !== 'testnet-gated') throw new Error('Testnet payment authority is invalid.');
   const sync = registry.synchronization;
-  if (!sync || sync.autoMerge !== false || sync.productionDeploy !== false || sync.executeImportedSource !== false) {
-    throw new Error('Source sync must remain PR-only, non-deploying and non-executing.');
+  if (!sync || sync.sourceBranch !== 'per-portal-explicit' || sync.autoMerge !== false || sync.productionDeploy !== false || sync.executeImportedSource !== false) {
+    throw new Error('Testnet source sync must use explicit per-portal branches and remain PR-only, non-deploying and non-executing.');
   }
   if (!Array.isArray(registry.portals) || registry.portals.length !== 9) throw new Error('Exactly nine specialist repositories are required.');
   const ids = new Set();
@@ -35,7 +35,10 @@ export function validateRegistry(registry) {
     if (ids.has(portal.id)) throw new Error('Duplicate portal id: ' + portal.id);
     if (!/^Ze0ro99\/[A-Za-z0-9._-]+$/.test(portal.repository || '')) throw new Error('Invalid source repository.');
     if (repos.has(portal.repository)) throw new Error('Duplicate source repository: ' + portal.repository);
-    if (portal.branch !== 'main') throw new Error('Portal source branch must be main.');
+    const expectedBranch = target.network === 'mainnet' ? 'main' : (portal.id === 'pfo-wallet' ? 'main' : 'testnet');
+    if (portal.branch !== expectedBranch) throw new Error('Portal source branch does not match the destination network: ' + portal.id + ' must use ' + expectedBranch + '.');
+    if (target.network === 'testnet' && portal.id === 'pfo-wallet' && portal.sourceMode !== 'shared-code-with-dedicated-testnet-environment') throw new Error('The Testnet wallet must declare its separate network environment.');
+    if (target.network !== 'testnet' && portal.sourceMode) throw new Error('A Testnet-only source override is not permitted in Mainnet.');
     if (target.network === 'mainnet' && (!portal.deploymentUrl || !portal.deploymentUrl.startsWith('https://'))) throw new Error('Mainnet portal deployment URL is required.');
     if (target.network === 'testnet' && portal.deploymentUrl === null && portal.deploymentStatus !== 'not-provisioned') throw new Error('Unprovisioned Testnet portal status is invalid.');
     if (target.network === 'testnet' && portal.deploymentUrl !== null && (!portal.deploymentUrl.startsWith('https://') || portal.deploymentStatus !== 'testnet-wallet-deployment-ready')) throw new Error('Testnet deployment mapping is invalid.');
