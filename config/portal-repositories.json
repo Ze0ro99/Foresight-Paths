@@ -9,7 +9,7 @@
     "paymentAuthority": "testnet-gated"
   },
   "synchronization": {
-    "sourceBranch": "main",
+    "sourceBranch": "per-portal-explicit",
     "mode": "read-only-source-snapshot-pr",
     "cadenceHours": 6,
     "autoMerge": false,
@@ -39,62 +39,63 @@
       "id": "pfo-wallet",
       "repository": "Ze0ro99/PFO-wallet",
       "branch": "main",
-      "deploymentUrl": "https://pfo-wallet-testnet-portal-h1s4kuzi5-ze0ro99s-projects.vercel.app",
-      "deploymentStatus": "testnet-wallet-deployment-ready"
+      "deploymentUrl": "https://pfo-wallet-testnet-portal.vercel.app",
+      "deploymentStatus": "testnet-wallet-deployment-ready",
+      "sourceMode": "shared-code-with-dedicated-testnet-environment"
     },
     {
       "id": "foresight-intelligence",
       "repository": "Ze0ro99/Foresight-intelligence",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "foresight-link-sentinel",
       "repository": "Ze0ro99/Foresight-link-sentinel",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "foresight-scenario-studio",
       "repository": "Ze0ro99/Foresight-scenario-studio",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "pi-neural-4d-observatory",
       "repository": "Ze0ro99/Pi-neural-4d-observatory",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "pfo-agent-economy",
       "repository": "Ze0ro99/PFO-agent-economy",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "foresight-cyber-defense",
       "repository": "Ze0ro99/Foresight-cyber-defense",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "hermes-hosting",
       "repository": "Ze0ro99/Hermes-hosting",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     },
     {
       "id": "foresight-community",
       "repository": "Ze0ro99/Foresight-community",
-      "branch": "main",
+      "branch": "testnet",
       "deploymentUrl": null,
       "deploymentStatus": "not-provisioned"
     }
