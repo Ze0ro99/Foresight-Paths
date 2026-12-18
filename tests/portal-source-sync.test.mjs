@@ -33,12 +33,16 @@ test('Testnet has its own project and gated payment authority', () => {
   assert.equal(registry.synchronization.executeImportedSource, false);
 });
 
-test('no Mainnet deployment is mislabeled as a Testnet deployment', () => {
-  const unprovisioned = registry.portals.filter((portal) => portal.deploymentUrl === null);
-  assert.equal(unprovisioned.length, 8);
-  assert.ok(unprovisioned.every((portal) => portal.deploymentStatus === 'not-provisioned'));
+test('Testnet registry distinguishes the wallet deployment from eight specialist previews', () => {
   const wallet = registry.portals.find((portal) => portal.id === 'pfo-wallet');
+  assert.equal(wallet.deploymentStatus, 'testnet-deployment-ready');
   assert.match(wallet.deploymentUrl, /pfo-wallet-testnet-portal/);
+  const previews = registry.portals.filter((portal) => portal.id !== 'pfo-wallet');
+  assert.equal(previews.length, 8);
+  for (const portal of previews) {
+    assert.equal(portal.deploymentStatus, 'testnet-preview-ready', portal.id);
+    assert.match(portal.deploymentUrl, /^https:\/\//, portal.id);
+  }
 });
 
 test('private environment files and key material are rejected', () => {
