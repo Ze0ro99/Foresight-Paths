@@ -292,16 +292,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'This marketplace asset slug is already in use.' }, { status: 409 });
     }
     if (!dbInsert.ok) {
-      store.developerAssets = [
-        record,
-        ...store.developerAssets.filter((a) => a.slug !== slug),
-      ].slice(0, 30);
+      // A process-local fallback is not durable and must never be reported as a saved listing.
+      return NextResponse.json(
+        {
+          registered: false,
+          persisted: false,
+          error: 'Marketplace storage is unavailable. The listing was not saved; retry after storage is restored.',
+        },
+        { status: 503 },
+      );
     }
 
     return NextResponse.json(
       {
         registered: true,
-        persistenceMode: dbInsert.ok ? 'supabase' : 'runtime_pending_migration',
+        persisted: true,
+        persistenceMode: 'supabase',
         asset: { ...record, routing, stage1Split: computeStage1RentalSplit(routing.pricePi) },
       },
       { status: 201 }
@@ -318,27 +324,31 @@ export async function POST(req: NextRequest) {
     if (body.idempotencyKey && !isValidIdempotencyKey(body.idempotencyKey)) {
       return NextResponse.json({ error: 'Invalid idempotencyKey.' }, { status: 400 });
     }
-    const store = getV1RuntimeStore();
-    const runtimeAsset = store.developerAssets.find((asset) => asset.slug === body.slug);
     const dbRead = await supabaseServiceRest<Array<{ slug: string; creator_uid: string }>>(
       `marketplace_assets?select=slug,creator_uid&slug=eq.${encodeURIComponent(body.slug)}&limit=1`
     );
-    if (!dbRead.ok && !runtimeAsset) {
-      return NextResponse.json({ error: 'Marketplace ownership could not be verified. No change was made.' }, { status: 503 });
+    if (!dbRead.ok) {
+      // Never authorize an owner mutation from an isolate-local cache when the
+      // authoritative record cannot be read from Supabase.
+      return NextResponse.json({
+        error: 'Marketplace ownership could not be verified. No change was made.',
+        persisted: false,
+      }, { status: 503 });
     }
-    const creatorUid = dbRead.ok
-      ? dbRead.data?.[0]?.creator_uid ?? (typeof runtimeAsset?.creator_uid === 'string' ? runtimeAsset.creator_uid : null)
-      : typeof runtimeAsset?.creator_uid === 'string' ? runtimeAsset.creator_uid : null;
-    if (!creatorUid) {
+
+    const ownerRecord = Array.isArray(dbRead.data) ? dbRead.data[0] : undefined;
+    const creatorUid = typeof ownerRecord?.creator_uid === 'string' ? ownerRecord.creator_uid : null;
+    if (!ownerRecord || !creatorUid) {
       return NextResponse.json({ error: 'Marketplace asset was not found.' }, { status: 404 });
     }
+
     const expectedCreator = user.username ? `@${user.username}` : user.uid;
     if (creatorUid !== expectedCreator && creatorUid !== user.uid) {
       // Do not reveal whether another Pioneer owns the requested slug.
       return NextResponse.json({ error: 'Marketplace asset was not found.' }, { status: 404 });
     }
 
-    const dbPatch = await supabaseServiceRest(
+    const dbPatch = await supabaseServiceRest<Array<{ slug: string; creator_uid: string; visibility: string }>>(
       `marketplace_assets?slug=eq.${encodeURIComponent(body.slug)}&creator_uid=eq.${encodeURIComponent(creatorUid)}`,
       {
         method: 'PATCH',
@@ -346,17 +356,32 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({ visibility: body.visibility }),
       }
     );
-    if (!dbPatch.ok && !runtimeAsset) {
-      return NextResponse.json({ error: 'Marketplace storage is temporarily unavailable. No change was made.' }, { status: 503 });
+    if (!dbPatch.ok) {
+      return NextResponse.json({
+        error: 'Marketplace storage is temporarily unavailable. No change was made.',
+        persisted: false,
+      }, { status: 503 });
     }
-    if (runtimeAsset && runtimeAsset.creator_uid === creatorUid) {
-      runtimeAsset.visibility = body.visibility;
+
+    // PostgREST may return 2xx with an empty representation when no row matched.
+    // Do not report a successful mutation unless exactly the authorized row is returned.
+    const updatedRows = Array.isArray(dbPatch.data) ? dbPatch.data : [];
+    if (updatedRows.length !== 1
+      || updatedRows[0]?.slug !== body.slug
+      || updatedRows[0]?.creator_uid !== creatorUid
+      || updatedRows[0]?.visibility !== body.visibility) {
+      return NextResponse.json({
+        error: 'Marketplace asset changed before the update could be confirmed. Refresh and retry.',
+        persisted: false,
+      }, { status: 409 });
     }
+
     return NextResponse.json({
       updated: true,
+      persisted: true,
       slug: body.slug,
       visibility: body.visibility,
-      persistenceMode: dbPatch.ok ? 'supabase' : 'runtime_pending_migration',
+      persistenceMode: 'supabase',
     });
   }
 
