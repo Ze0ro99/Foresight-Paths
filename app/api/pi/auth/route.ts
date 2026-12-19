@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangePiAccessToken, PiAppStudioAuthError, verifyPiAccessToken } from '@/lib/pi-appstudio-auth.mjs';
 import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
-import { callPiPortalSsoRpc, isPiPortalSsoSessionActive, revokePiPortalSsoSession } from '@/lib/pi-portal-sso-server';
+import { callPiPortalSsoRpc, isPiPortalSsoSessionActive, registerPiPortalSsoSession, revokePiPortalSsoSession } from '@/lib/pi-portal-sso-server';
 import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
@@ -61,7 +61,17 @@ export async function GET(req: NextRequest) {
     }
 
     if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
-      if (!(await isPiPortalSsoSessionActive(session.sessionId))) {
+      let active = await isPiPortalSsoSessionActive(session.sessionId);
+      if (!active) {
+        active = await registerPiPortalSsoSession({
+          sessionId: session.sessionId,
+          uid: verified.uid,
+          username: verified.username,
+          walletAddress: verified.walletAddress ?? null,
+          expiresAt: session.expiresAt,
+        });
+      }
+      if (!active) {
         return clearSessionCookie(noStore(NextResponse.json(
           { authenticated: false, error: 'The central Testnet session has been revoked or expired.' },
           { status: 401 },
