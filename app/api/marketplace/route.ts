@@ -253,6 +253,13 @@ export async function POST(req: NextRequest) {
       body.slug ||
       `dev_${body.title.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32)}_${Date.now().toString(36)}`
     ).replace(/[^a-z0-9_-]/g, '_');
+    if (slug.length < 3 || slug.length > 80) {
+      return NextResponse.json({ error: 'Asset slug must be 3-80 lowercase letters, numbers, underscores or hyphens.' }, { status: 400 });
+    }
+    const store = getV1RuntimeStore();
+    if (store.developerAssets.some((asset) => asset.slug === slug)) {
+      return NextResponse.json({ error: 'This marketplace asset slug is already in use.' }, { status: 409 });
+    }
 
     const routing = routeTransactionByPrice({
       pricePi: String(body.pricePi),
@@ -275,11 +282,13 @@ export async function POST(req: NextRequest) {
 
     const dbInsert = await supabaseServiceRest('marketplace_assets', {
       method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      headers: { Prefer: 'return=representation' },
       body: JSON.stringify(record),
     });
 
-    const store = getV1RuntimeStore();
+    if (!dbInsert.ok && dbInsert.status === 409) {
+      return NextResponse.json({ error: 'This marketplace asset slug is already in use.' }, { status: 409 });
+    }
     if (!dbInsert.ok) {
       store.developerAssets = [
         record,
