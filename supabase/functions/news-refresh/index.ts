@@ -1,4 +1,5 @@
 import { getSupabaseAdminCredential } from "../_shared/supabase-admin-key.mjs";
+import { isExpectedSupabaseProjectUrl } from "../_shared/project-boundary.mjs";
 import {
   GDELT_BROAD_QUERY,
   GDELT_FALLBACK_QUERY,
