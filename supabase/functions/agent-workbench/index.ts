@@ -30,11 +30,26 @@ function getServiceKey() {
   )?.key ?? "";
 }
 
+const EXPECTED_TESTNET_SUPABASE_HOST = "mlrbbnjoczpfmbgewgrm.supabase.co";
+
+function isExpectedTestnetSupabaseUrl(value: string | undefined) {
+  try {
+    const url = new URL(value || "");
+    return url.protocol === "https:"
+      && url.hostname.toLowerCase() === EXPECTED_TESTNET_SUPABASE_HOST
+      && !url.username
+      && !url.password
+      && !url.port;
+  } catch {
+    return false;
+  }
+}
+
 function getAdminClient() {
   const url = Deno.env.get("SUPABASE_URL");
   const key = getServiceKey();
-  if (!url || !key) return null;
-  return createClient(url, key, {
+  if (!isExpectedTestnetSupabaseUrl(url) || !key) return null;
+  return createClient(url!, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { "X-Client-Info": "foresight-agent-workbench/1.0" } },
   });
@@ -61,20 +76,14 @@ async function verifyPiToken(token: string) {
 }
 
 function isTestnetSimulationMode() {
-  let projectHost = "";
-  try {
-    projectHost = new URL(Deno.env.get("SUPABASE_URL") || "").hostname.toLowerCase();
-  } catch {
-    return false;
-  }
-  const piNetwork = Deno.env.get("PI_NETWORK");
-  return projectHost === "mlrbbnjoczpfmbgewgrm.supabase.co"
-    && piNetwork === "Pi Testnet"
+  return isExpectedTestnetSupabaseUrl(Deno.env.get("SUPABASE_URL"))
+    && Deno.env.get("PI_NETWORK") === "Pi Testnet"
     && Deno.env.get("PI_DIRECT_TESTNET_ENABLED") === "true"
     && Deno.env.get("PI_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PI_PAYMENT_INTENT_LEDGER_READY") !== "true"
     && Deno.env.get("PI_ENTITLEMENT_LEDGER_ENABLED") !== "true"
     && Deno.env.get("PI_MAINNET_PAYMENTS_APPROVED") !== "true"
+    && Deno.env.get("PI_MAINNET_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PFO_MARKETPLACE_SETTLEMENT_ENABLED") !== "true";
 }
 
@@ -1312,6 +1321,17 @@ async function checkPremiumEntitlement(admin: any, uid: string) {
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
+
+  // This function is deployed only to the isolated Testnet project. A partial,
+  // missing, or cross-network configuration must never fall through to the
+  // Premium entitlement path or expose additional workbench actions.
+  if (!isTestnetSimulationMode()) {
+    return json({
+      ok: false,
+      error: "The Testnet workbench is locked because its project or safety flags are not correctly configured. No action was taken.",
+      code: "TESTNET_ENVIRONMENT_MISCONFIGURED",
+    }, 503);
+  }
 
   const authHeader = request.headers.get("authorization") || "";
   const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
