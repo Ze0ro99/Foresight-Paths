@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getPiGatewayReadiness } from '../lib/pi-readiness.mjs';
 import { getSupabaseServerKey, getSupabaseServerKeyKind, getSupabaseServerHeaders, getSupabaseServerUrl } from '../lib/supabase-server-headers.mjs';
+import { DEFAULT_FORESIGHT_SUPABASE_URL } from '../lib/supabase-config.mjs';
 
 const configured = {
   PI_API_KEY: 'testnet-server-key',
-  NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co',
+  NEXT_PUBLIC_SUPABASE_URL: 'https://mlrbbnjoczpfmbgewgrm.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_only_value',
   PI_NETWORK: 'Pi Testnet',
   PI_SANDBOX_MODE: 'true',
@@ -110,24 +111,24 @@ test('modern Supabase Secret API key and server URL names are supported', () => 
     ...configured,
     SUPABASE_SECRET_KEY: 'sb_secret_modern_test_value',
     SUPABASE_SERVICE_ROLE_KEY: 'sb_publishable_legacy_wrong_value',
-    SUPABASE_URL: 'https://server-project.supabase.co',
-    NEXT_PUBLIC_SUPABASE_URL: 'https://browser-project.supabase.co',
+    SUPABASE_URL: 'https://mlrbbnjoczpfmbgewgrm.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://mlrbbnjoczpfmbgewgrm.supabase.co',
   };
   const result = getPiGatewayReadiness(env);
   assert.equal(result.paymentEnabled, true);
   assert.equal(result.supabaseServerKeyConfigured, true);
   assert.equal(result.supabaseServerKeyKind, 'secret_key');
   assert.equal(getSupabaseServerKey(env), 'sb_secret_modern_test_value');
-  assert.equal(getSupabaseServerUrl(env), 'https://server-project.supabase.co');
+  assert.equal(getSupabaseServerUrl(env), 'https://mlrbbnjoczpfmbgewgrm.supabase.co');
 });
 
 test('legacy Supabase environment variable names remain supported', () => {
   const env = {
     SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_legacy_compatible_value',
-    NEXT_PUBLIC_SUPABASE_URL: 'https://legacy-project.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://mlrbbnjoczpfmbgewgrm.supabase.co',
   };
   assert.equal(getSupabaseServerKey(env), 'sb_secret_legacy_compatible_value');
-  assert.equal(getSupabaseServerUrl(env), 'https://legacy-project.supabase.co');
+  assert.equal(getSupabaseServerUrl(env), 'https://mlrbbnjoczpfmbgewgrm.supabase.co');
 });
 
 test('Supabase private ledger accepts only elevated server key formats', () => {
@@ -151,4 +152,39 @@ test('publishable and unknown Supabase keys never configure the private Pi ledge
     assert.equal(result.paymentEnabled, false);
     assert.ok(result.missingRequirements.includes('SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY'));
   }
+});
+
+
+test('Testnet ledger rejects the Mainnet Supabase project and split-brain URL settings', () => {
+  const mainnet = 'https://zbnhrfndkonltgvwsiev.supabase.co';
+  for (const env of [
+    { ...configured, SUPABASE_URL: mainnet },
+    { ...configured, NEXT_PUBLIC_SUPABASE_URL: mainnet },
+    { ...configured, SUPABASE_URL: DEFAULT_FORESIGHT_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_URL: mainnet },
+  ]) {
+    const result = getPiGatewayReadiness(env);
+    assert.equal(result.supabaseUrlConfigured, false);
+    assert.equal(result.ledgerConfigured, false);
+    assert.equal(result.paymentEnabled, false);
+    assert.equal(result.status, 'awaiting_private_ledger_credentials');
+  }
+  assert.equal(getSupabaseServerUrl({ SUPABASE_URL: DEFAULT_FORESIGHT_SUPABASE_URL }), DEFAULT_FORESIGHT_SUPABASE_URL);
+  assert.equal(getSupabaseServerUrl({ SUPABASE_URL: mainnet }), '');
+});
+
+test('Testnet payment readiness rejects Mainnet approval, execution and wallet configuration', () => {
+  const result = getPiGatewayReadiness({
+    ...configured,
+    PI_MAINNET_PAYMENTS_ENABLED: 'true',
+    PI_MAINNET_PAYMENTS_APPROVED: 'true',
+    PI_APP_WALLET_ADDRESS: 'G' + 'A'.repeat(55),
+  });
+  assert.equal(result.mainnetPaymentsEnabled, true);
+  assert.equal(result.mainnetPaymentsApproved, true);
+  assert.equal(result.mainnetWalletAddressConfigured, true);
+  assert.equal(result.mainnetConfigurationSafe, false);
+  assert.equal(result.releaseFlagsEnabled, false);
+  assert.equal(result.paymentEnabled, false);
+  assert.equal(result.status, 'mainnet_configuration_detected_on_testnet');
+  assert.ok(result.missingRequirements.some((item) => /Mainnet payment approval/.test(item)));
 });
