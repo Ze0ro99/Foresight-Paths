@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangePiAccessToken, PiAppStudioAuthError, verifyPiAccessToken } from '@/lib/pi-appstudio-auth.mjs';
 import {
@@ -110,6 +111,7 @@ export async function POST(req: NextRequest) {
 
     const verified = {
       sessionToken: appStudioSession.sessionToken,
+      sessionId: randomUUID(),
       user: platformUser,
     };
     const encryptedSession = sealPiAppStudioSession(verified, secret);
