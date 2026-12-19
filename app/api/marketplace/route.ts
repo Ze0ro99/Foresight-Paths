@@ -127,7 +127,9 @@ export async function GET(req: NextRequest) {
         visibility: String(item.visibility || 'private'),
         pricePi: routing.pricePi,
         capabilityLevel: String(item.capability_level || 'prototype'),
-        creatorHandle: String(item.creator_uid || '@developer'),
+        creatorHandle: typeof item.creator_uid === 'string' && item.creator_uid.startsWith('@')
+          ? item.creator_uid
+          : '@pioneer',
         origin: String(item.origin || 'developer'),
         title: String(item.title),
         summary: String(item.summary || ''),
