@@ -95,3 +95,13 @@ test('financial fee routing remains isolated from the identity-only refactor', a
   assert.match(route, /prepaid_debit/);
   assert.match(route, /issue_x402_voucher/);
 });
+
+test('marketplace mutations use the verified host cookie and are scoped to the asset creator', async () => {
+  const route = await read('../app/api/marketplace/route.ts');
+  assert.match(route, /isSameOriginRequest\(req\)/);
+  assert.match(route, /getVerifiedPiCookieSession\(req\)/);
+  assert.doesNotMatch(route, /extractBearerToken|verifyPiBearerIdentity|req\.headers\.get\(['"]authorization['"]\)/i);
+  assert.match(route, /const expectedCreator = user\.username \?/);
+  assert.match(route, /creatorUid !== expectedCreator && creatorUid !== user\.uid/);
+  assert.match(route, /creator_uid=eq\.\$\{encodeURIComponent\(creatorUid\)\}/);
+});
