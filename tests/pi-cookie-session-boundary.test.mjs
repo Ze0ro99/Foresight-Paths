@@ -128,8 +128,8 @@ test('marketplace writes report success only after durable Supabase confirmation
   assert.match(visibility, /if \(!ownerRecord \|\| !creatorUid\)[\s\S]*?status: 404/);
   assert.match(visibility, /if \(!dbPatch\.ok\)[\s\S]*?persisted: false[\s\S]*?status: 503/);
   assert.match(visibility, /updatedRows\.length !== 1/);
-  assert.match(visibility, /updatedRows\[0\]\.creator_uid !== creatorUid/);
-  assert.match(visibility, /updatedRows\[0\]\.visibility !== body\.visibility/);
+  assert.match(visibility, /updatedRows\[0\]\?\.creator_uid !== creatorUid/);
+  assert.match(visibility, /updatedRows\[0\]\?\.visibility !== body\.visibility/);
   assert.match(visibility, /updated: true,\s*persisted: true,\s*slug:/);
   assert.doesNotMatch(visibility, /runtimeAsset|runtime_pending_migration|developerAssets/);
 });
