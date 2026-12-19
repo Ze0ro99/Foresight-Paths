@@ -78,3 +78,28 @@ test('legacy OAuth sessions are migrated into centrally revocable unified host c
   assert.match(route, /response\.cookies\.set\(PI_APP_SESSION_COOKIE/);
   assert.match(route, /clearCookie\(response, PI_OAUTH_SESSION_COOKIE\)/);
 });
+
+
+test('Pi account re-authentication preserves the SID for the same Pioneer', async () => {
+  const route = await read('../app/api/pi/auth/route.ts');
+  assert.match(route, /const previousSession = openPiAppStudioSession/);
+  assert.match(route, /previousPiUser\?\.uid === platformUser\.uid/);
+  assert.match(route, /sessionId = previousSession\.sessionId/);
+  assert.match(route, /sessionExpiresAt = previousSession\.expiresAt/);
+});
+
+test('switching Pi accounts revokes the previous canonical session before registering a new one', async () => {
+  const route = await read('../app/api/pi/auth/route.ts');
+  const revokeAt = route.indexOf('await revokePiPortalSsoSession(previousSession.sessionId)');
+  const registerAt = route.indexOf('registerPiPortalSsoSession({');
+  assert.ok(revokeAt >= 0);
+  assert.ok(registerAt > revokeAt);
+  assert.match(route, /The existing Pi session must be verified before switching accounts/);
+});
+
+test('a revoked or expired prior SID is not re-used for a fresh Pi login', async () => {
+  const route = await read('../app/api/pi/auth/route.ts');
+  assert.match(route, /await isPiPortalSsoSessionActive\(previousSession\.sessionId\)/);
+  assert.match(route, /await revokePiPortalSsoSession\(previousSession\.sessionId\)/);
+  assert.match(route, /let sessionId = randomUUID\(\)/);
+});
