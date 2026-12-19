@@ -104,4 +104,6 @@ test('marketplace mutations use the verified host cookie and are scoped to the a
   assert.match(route, /const expectedCreator = user\.username \?/);
   assert.match(route, /creatorUid !== expectedCreator && creatorUid !== user\.uid/);
   assert.match(route, /creator_uid=eq\.\$\{encodeURIComponent\(creatorUid\)\}/);
+  assert.doesNotMatch(route, /resolution=merge-duplicates/);
+  assert.match(route, /slug\.length > 80/);
 });
