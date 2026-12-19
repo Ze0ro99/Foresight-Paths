@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
       adminAuthStatus: getAdminAuthStatus(),
       proposals: mergedProposals,
       tracks: {
-        pioneer_vote: 'Verified Pi Bearer (/v2/me) one-vote-per-UID enforcement',
+        pioneer_vote: 'Verified HttpOnly host-cookie session and one-vote-per-UID enforcement',
         team_urgent: 'Server-credential gated Team Console urgent/staged rollout track',
       },
     },
