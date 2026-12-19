@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangePiAccessToken, PiAppStudioAuthError, verifyPiAccessToken } from '@/lib/pi-appstudio-auth.mjs';
 import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
@@ -53,37 +52,65 @@ export async function GET(req: NextRequest) {
     // A valid encrypted cookie is not sufficient by itself: re-check the
     // stored Pi access token with the authoritative Platform API on reads.
     const verified = await verifyPiAccessToken(session.sessionToken);
-    if (verified.uid !== session.uid || verified.username !== session.username) {
+    if (verified.uid !== session.uid || verified.username !== session.username
+      || (session.walletAddress && verified.walletAddress !== session.walletAddress)) {
       return clearSessionCookie(noStore(NextResponse.json(
         { authenticated: false, error: 'Pi session identity changed.' },
         { status: 401 },
       )));
     }
 
-    if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
-      let active = await isPiPortalSsoSessionActive(session.sessionId);
-      if (!active) {
-        active = await registerPiPortalSsoSession({
-          sessionId: session.sessionId,
-          uid: verified.uid,
-          username: verified.username,
-          walletAddress: verified.walletAddress ?? null,
-          expiresAt: session.expiresAt,
-        });
-      }
-      if (!active) {
+    const response = noStore(NextResponse.json({
+      authenticated: true,
+      user: verified,
+      expiresAt: session.expiresAt,
+    }));
+
+    if (isPiPortalSsoEnabled(process.env)) {
+      const sessionId = session.sessionId || randomUUID();
+      const remainingSeconds = Math.max(
+        1,
+        Math.min(PI_APP_SESSION_TTL_SECONDS, session.expiresAt - Math.floor(Date.now() / 1000)),
+      );
+      // Registering an existing SID also refreshes newly consented wallet_address
+      // claims. The RPC refuses to resurrect a centrally revoked session.
+      const registered = await registerPiPortalSsoSession({
+        sessionId,
+        uid: verified.uid,
+        username: verified.username,
+        walletAddress: verified.walletAddress ?? null,
+        expiresAt: session.expiresAt,
+      });
+      if (!registered) {
         return clearSessionCookie(noStore(NextResponse.json(
           { authenticated: false, error: 'The central Testnet session has been revoked or expired.' },
           { status: 401 },
         )));
       }
+
+      if (!session.sessionId || session.walletAddress !== verified.walletAddress) {
+        const encryptedSession = sealPiAppStudioSession({
+          sessionToken: session.sessionToken,
+          sessionId,
+          user: verified,
+        }, process.env.PI_APP_SESSION_SECRET!, Date.now(), remainingSeconds);
+        if (encryptedSession.length > 3800) {
+          return noStore(NextResponse.json(
+            { authenticated: false, error: 'The unified session is too large for a secure cookie.' },
+            { status: 502 },
+          ));
+        }
+        response.cookies.set(PI_APP_SESSION_COOKIE, encryptedSession, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'none',
+          path: '/',
+          maxAge: remainingSeconds,
+        });
+      }
     }
 
-    return noStore(NextResponse.json({
-      authenticated: true,
-      user: verified,
-      expiresAt: session.expiresAt,
-    }));
+    return response;
   } catch (error) {
     const status = error instanceof PiAppStudioAuthError ? error.status : 503;
     if (status === 400 || status === 401) {
@@ -93,8 +120,8 @@ export async function GET(req: NextRequest) {
       )));
     }
 
-    // Preserve a valid cookie during a transient upstream outage; callers
-    // receive an unavailable response instead of a false authenticated state.
+    // Preserve a valid cookie during transient upstream outages. Do not
+    // claim authentication or silently switch to a client-provided identity.
     return noStore(NextResponse.json(
       { authenticated: false, error: 'Pi identity verification is temporarily unavailable.' },
       { status: 503 },
