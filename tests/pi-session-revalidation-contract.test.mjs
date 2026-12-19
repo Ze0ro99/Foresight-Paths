@@ -90,9 +90,11 @@ test('Pi account re-authentication preserves the SID for the same Pioneer', asyn
 
 test('switching Pi accounts revokes the previous canonical session before registering a new one', async () => {
   const route = await read('../app/api/pi/auth/route.ts');
-  const revokeAt = route.indexOf('await revokePiPortalSsoSession(previousSession.sessionId)');
-  const registerAt = route.indexOf('registerPiPortalSsoSession({');
-  assert.ok(revokeAt >= 0);
+  const postAt = route.indexOf('export async function POST(req: NextRequest)');
+  const revokeAt = route.indexOf('await revokePiPortalSsoSession(previousSession.sessionId)', postAt);
+  const registerAt = route.indexOf('registerPiPortalSsoSession({', postAt);
+  assert.ok(postAt >= 0);
+  assert.ok(revokeAt > postAt);
   assert.ok(registerAt > revokeAt);
   assert.match(route, /The existing Pi session must be verified before switching accounts/);
 });
