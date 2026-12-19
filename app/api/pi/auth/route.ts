@@ -114,6 +114,19 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     const status = error instanceof PiAppStudioAuthError ? error.status : 503;
     if (status === 400 || status === 401) {
+      if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
+        try {
+          // A rejected Pi token invalidates its canonical session and all child portals.
+          await revokePiPortalSsoSession(session.sessionId);
+        } catch {
+          // Keep the host cookie so revocation can be retried; never leave an
+          // unrevoked child portal while claiming the Pioneer is signed out.
+          return noStore(NextResponse.json({
+            authenticated: false,
+            error: 'Pi rejected this session, but central portal revocation is temporarily unavailable. Retry session check.',
+          }, { status: 503 }));
+        }
+      }
       return clearSessionCookie(noStore(NextResponse.json(
         { authenticated: false, error: 'Pi session could not be verified.' },
         { status: 401 },
