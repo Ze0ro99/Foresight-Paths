@@ -55,3 +55,22 @@ export async function revokePiPortalSsoSession(sessionId: string) {
   });
   return result === true;
 }
+
+
+export async function registerPiPortalSsoSession(input: {
+  sessionId: string;
+  uid: string;
+  username: string;
+  walletAddress: string | null;
+  expiresAt: number;
+}) {
+  const result = await callPiPortalSsoRpc('pi_portal_sso_register_session', {
+    p_session_id: input.sessionId,
+    p_pi_uid: input.uid,
+    p_username: input.username,
+    p_wallet_address: input.walletAddress,
+    p_network: 'testnet',
+    p_expires_at: new Date(input.expiresAt * 1000).toISOString(),
+  });
+  return result === true;
+}
