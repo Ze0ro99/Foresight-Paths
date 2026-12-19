@@ -51,9 +51,26 @@ export default function PiAppStudioSignIn() {
         if (!response.ok || !data.authenticated || typeof data.user?.username !== 'string') {
           throw new Error(data.error || 'Pi OAuth identity verification failed.');
         }
+        const hostSessionResponse = await fetch('/api/pi/session', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const hostSession = await hostSessionResponse.json().catch(() => ({}));
+        if (
+          !hostSessionResponse.ok
+          || hostSession.authenticated !== true
+          || hostSession.user?.uid !== data.user.uid
+          || hostSession.user?.username !== data.user.username
+        ) {
+          throw new Error(
+            typeof hostSession.error === 'string'
+              ? hostSession.error
+              : 'Pi OAuth did not establish the unified host session. Sign out and retry.'
+          );
+        }
         setAuthenticatedSession({
-          user: data.user,
-          authMethod: 'oauth',
+          user: hostSession.user,
+          authMethod: hostSession.method === 'oauth' ? 'oauth' : 'appstudio',
         });
       })
       .catch((cause) => setSessionError(cause instanceof Error ? cause.message : 'Pi OAuth sign-in failed.'))
