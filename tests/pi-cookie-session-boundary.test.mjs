@@ -108,4 +108,6 @@ test('marketplace mutations use the verified host cookie and are scoped to the a
   assert.match(route, /creator_uid=eq\.\$\{encodeURIComponent\(creatorUid\)\}/);
   assert.doesNotMatch(route, /resolution=merge-duplicates/);
   assert.match(route, /slug\.length > 80/);
+  assert.match(route, /creatorHandle: typeof item\.creator_uid === 'string' && item\.creator_uid\.startsWith\('@'\)/);
+  assert.match(route, /: '@pioneer'/);
 });
