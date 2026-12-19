@@ -3,7 +3,6 @@ import { getSupabaseAdminCredential } from "./supabase-admin-key.mjs";
 import { buildAgentRunSummary, isTestnetReadOnlyAgentTemplate, normalizeCisaKevCatalog } from "./workbench.mjs";
 import { MARKETPLACE_BILLING_PERIODS, MARKETPLACE_CATEGORIES, MARKETPLACE_LICENSES, normalizeMarketplaceCapabilityManifest, parseStroops, parsePfos, parseCreatorShareBps, isPfoMarketplaceSettlementEnabled } from "./marketplace.mjs";
 import { hashCreatorAgentFingerprint, isCreatorAssetPermissionScope } from "./creator-rights.mjs";
-import { resolvePremiumEntitlement } from "./entitlement-gate.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -30,11 +29,26 @@ function getServiceKey() {
   )?.key ?? "";
 }
 
+const EXPECTED_TESTNET_SUPABASE_HOST = "mlrbbnjoczpfmbgewgrm.supabase.co";
+
+function isExpectedTestnetSupabaseUrl(value: string | undefined) {
+  try {
+    const url = new URL(value || "");
+    return url.protocol === "https:"
+      && url.hostname.toLowerCase() === EXPECTED_TESTNET_SUPABASE_HOST
+      && !url.username
+      && !url.password
+      && !url.port;
+  } catch {
+    return false;
+  }
+}
+
 function getAdminClient() {
   const url = Deno.env.get("SUPABASE_URL");
   const key = getServiceKey();
-  if (!url || !key) return null;
-  return createClient(url, key, {
+  if (!isExpectedTestnetSupabaseUrl(url) || !key) return null;
+  return createClient(url!, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { "X-Client-Info": "foresight-agent-workbench/1.0" } },
   });
@@ -61,20 +75,15 @@ async function verifyPiToken(token: string) {
 }
 
 function isTestnetSimulationMode() {
-  let projectHost = "";
-  try {
-    projectHost = new URL(Deno.env.get("SUPABASE_URL") || "").hostname.toLowerCase();
-  } catch {
-    return false;
-  }
-  const piNetwork = Deno.env.get("PI_NETWORK");
-  return projectHost === "mlrbbnjoczpfmbgewgrm.supabase.co"
-    && piNetwork === "Pi Testnet"
+  return isExpectedTestnetSupabaseUrl(Deno.env.get("SUPABASE_URL"))
+    && Deno.env.get("PI_NETWORK") === "Pi Testnet"
     && Deno.env.get("PI_DIRECT_TESTNET_ENABLED") === "true"
     && Deno.env.get("PI_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PI_PAYMENT_INTENT_LEDGER_READY") !== "true"
     && Deno.env.get("PI_ENTITLEMENT_LEDGER_ENABLED") !== "true"
     && Deno.env.get("PI_MAINNET_PAYMENTS_APPROVED") !== "true"
+    && Deno.env.get("PI_MAINNET_PAYMENTS_ENABLED") !== "true"
+    && !Deno.env.get("PI_APP_WALLET_ADDRESS")?.trim()
     && Deno.env.get("PFO_MARKETPLACE_SETTLEMENT_ENABLED") !== "true";
 }
 
@@ -1280,38 +1289,20 @@ async function withdrawCreatorAssetOwnership(admin: any, uid: string, body: Reco
   });
 }
 
-async function checkPremiumEntitlement(admin: any, uid: string) {
-  const now = new Date().toISOString();
-  const [paidResult, hermesResult] = await Promise.all([
-    admin.from("pi_subscription_entitlements")
-      .select("plan_key,status,expires_at")
-      .eq("owner_pi_uid", uid)
-      .eq("plan_key", "monthly-30d")
-      .eq("status", "active")
-      .gt("expires_at", now)
-      .order("expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    admin.from("hermes_subscription_entitlements")
-      .select("source,status,expires_at")
-      .eq("owner_pi_uid", uid)
-      .eq("source", "hermes_verified_runtime")
-      .eq("status", "active")
-      .gt("expires_at", now)
-      .order("expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  return resolvePremiumEntitlement({
-    paidResult: { ok: !paidResult.error, row: paidResult.data },
-    hermesResult: { ok: !hermesResult.error, row: hermesResult.data },
-  });
-}
-
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
+
+  // This function is deployed only to the isolated Testnet project. A partial,
+  // missing, or cross-network configuration must never fall through to the
+  // Premium entitlement path or expose additional workbench actions.
+  if (!isTestnetSimulationMode()) {
+    return json({
+      ok: false,
+      error: "The Testnet workbench is locked because its project or safety flags are not correctly configured. No action was taken.",
+      code: "TESTNET_ENVIRONMENT_MISCONFIGURED",
+    }, 503);
+  }
 
   const authHeader = request.headers.get("authorization") || "";
   const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
@@ -1339,31 +1330,12 @@ Deno.serve(async (request: Request) => {
 
   try {
     const action = cleanText(body.action, 40);
-    const testnetSimulation = isTestnetSimulationMode();
-    if (testnetSimulation && !TESTNET_SIMULATION_ACTIONS.has(action)) {
+    if (!TESTNET_SIMULATION_ACTIONS.has(action)) {
       return json({
         ok: false,
         error: "This operation is not permitted in Testnet read-only simulation mode. No payment, transfer, reward settlement, or contract transaction was submitted.",
         code: "TESTNET_SIMULATION_ACTION_BLOCKED",
       }, 403);
-    }
-
-    if (!testnetSimulation) {
-      const premiumAccess = await checkPremiumEntitlement(admin, user.uid);
-      if (premiumAccess.status === "ledger_unavailable") {
-        return json({
-          ok: false,
-          error: "The private Premium entitlement ledgers are temporarily unavailable. Workbench access is locked; no action was taken.",
-          code: "ENTITLEMENT_LEDGER_UNAVAILABLE",
-        }, 503);
-      }
-      if (!premiumAccess.active) {
-        return json({
-          ok: false,
-          error: "An active 30-day Premium entitlement or verified Hermes access is required for this restricted workbench.",
-          code: "SUBSCRIPTION_REQUIRED",
-        }, 402);
-      }
     }
 
     switch (action) {
