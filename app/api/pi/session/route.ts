@@ -124,6 +124,19 @@ async function verifiedSessionResponse(
   } catch (error) {
     const status = error instanceof PiAppStudioAuthError ? error.status : 503;
     if (status === 400 || status === 401) {
+      if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
+        try {
+          // A rejected Pi token invalidates the canonical Testnet session and its child portals.
+          await revokePiPortalSsoSession(session.sessionId);
+        } catch {
+          return noStore(NextResponse.json({
+            authenticated: false,
+            method: null,
+            user: null,
+            error: 'Pi rejected this session, but central portal revocation is temporarily unavailable. Retry session check.',
+          }, { status: 503 }));
+        }
+      }
       return clearCookie(noStore(NextResponse.json({
         authenticated: false,
         method: null,
