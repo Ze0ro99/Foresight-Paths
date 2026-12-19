@@ -83,6 +83,7 @@ function isTestnetSimulationMode() {
     && Deno.env.get("PI_ENTITLEMENT_LEDGER_ENABLED") !== "true"
     && Deno.env.get("PI_MAINNET_PAYMENTS_APPROVED") !== "true"
     && Deno.env.get("PI_MAINNET_PAYMENTS_ENABLED") !== "true"
+    && !Deno.env.get("PI_APP_WALLET_ADDRESS")?.trim()
     && Deno.env.get("PFO_MARKETPLACE_SETTLEMENT_ENABLED") !== "true";
 }
 
