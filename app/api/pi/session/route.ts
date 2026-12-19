@@ -7,6 +7,8 @@ import {
   PiAppStudioAuthError,
   verifyPiAccessToken,
 } from '@/lib/pi-appstudio-auth.mjs';
+import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
+import { isPiPortalSsoSessionActive } from '@/lib/pi-portal-sso-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,8 +44,19 @@ async function verifiedSessionResponse(
   try {
     // Never report authenticated from the locally encrypted cookie alone.
     const verified = await verifyPiAccessToken(session.sessionToken);
-    if (verified.uid !== session.uid || verified.username !== session.username) {
+    if (verified.uid !== session.uid || verified.username !== session.username
+      || (session.walletAddress && verified.walletAddress !== session.walletAddress)) {
       throw new PiAppStudioAuthError('Pi session identity changed.', 401);
+    }
+
+    if (isPiPortalSsoEnabled(process.env) && session.sessionId
+      && !(await isPiPortalSsoSessionActive(session.sessionId))) {
+      return clearCookie(noStore(NextResponse.json({
+        authenticated: false,
+        method: null,
+        user: null,
+        error: 'The central Testnet session has been revoked or expired.',
+      }, { status: 401 })), cookieName);
     }
 
     return noStore(NextResponse.json({
