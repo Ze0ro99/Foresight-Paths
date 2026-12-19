@@ -3,7 +3,6 @@ import { getSupabaseAdminCredential } from "./supabase-admin-key.mjs";
 import { buildAgentRunSummary, isTestnetReadOnlyAgentTemplate, normalizeCisaKevCatalog } from "./workbench.mjs";
 import { MARKETPLACE_BILLING_PERIODS, MARKETPLACE_CATEGORIES, MARKETPLACE_LICENSES, normalizeMarketplaceCapabilityManifest, parseStroops, parsePfos, parseCreatorShareBps, isPfoMarketplaceSettlementEnabled } from "./marketplace.mjs";
 import { hashCreatorAgentFingerprint, isCreatorAssetPermissionScope } from "./creator-rights.mjs";
-import { resolvePremiumEntitlement } from "./entitlement-gate.mjs";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -1289,35 +1288,6 @@ async function withdrawCreatorAssetOwnership(admin: any, uid: string, body: Reco
   });
 }
 
-async function checkPremiumEntitlement(admin: any, uid: string) {
-  const now = new Date().toISOString();
-  const [paidResult, hermesResult] = await Promise.all([
-    admin.from("pi_subscription_entitlements")
-      .select("plan_key,status,expires_at")
-      .eq("owner_pi_uid", uid)
-      .eq("plan_key", "monthly-30d")
-      .eq("status", "active")
-      .gt("expires_at", now)
-      .order("expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    admin.from("hermes_subscription_entitlements")
-      .select("source,status,expires_at")
-      .eq("owner_pi_uid", uid)
-      .eq("source", "hermes_verified_runtime")
-      .eq("status", "active")
-      .gt("expires_at", now)
-      .order("expires_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
-
-  return resolvePremiumEntitlement({
-    paidResult: { ok: !paidResult.error, row: paidResult.data },
-    hermesResult: { ok: !hermesResult.error, row: hermesResult.data },
-  });
-}
-
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
@@ -1359,31 +1329,12 @@ Deno.serve(async (request: Request) => {
 
   try {
     const action = cleanText(body.action, 40);
-    const testnetSimulation = isTestnetSimulationMode();
-    if (testnetSimulation && !TESTNET_SIMULATION_ACTIONS.has(action)) {
+    if (!TESTNET_SIMULATION_ACTIONS.has(action)) {
       return json({
         ok: false,
         error: "This operation is not permitted in Testnet read-only simulation mode. No payment, transfer, reward settlement, or contract transaction was submitted.",
         code: "TESTNET_SIMULATION_ACTION_BLOCKED",
       }, 403);
-    }
-
-    if (!testnetSimulation) {
-      const premiumAccess = await checkPremiumEntitlement(admin, user.uid);
-      if (premiumAccess.status === "ledger_unavailable") {
-        return json({
-          ok: false,
-          error: "The private Premium entitlement ledgers are temporarily unavailable. Workbench access is locked; no action was taken.",
-          code: "ENTITLEMENT_LEDGER_UNAVAILABLE",
-        }, 503);
-      }
-      if (!premiumAccess.active) {
-        return json({
-          ok: false,
-          error: "An active 30-day Premium entitlement or verified Hermes access is required for this restricted workbench.",
-          code: "SUBSCRIPTION_REQUIRED",
-        }, 402);
-      }
     }
 
     switch (action) {
