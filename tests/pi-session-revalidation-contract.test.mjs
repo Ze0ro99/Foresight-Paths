@@ -124,3 +124,11 @@ test('legacy App Studio and OAuth session reads also revoke centrally when Pi re
   assert.ok(route.indexOf('await revokePiPortalSsoSession(session.sessionId)')
     < route.indexOf('return clearCookie', route.indexOf('await revokePiPortalSsoSession(session.sessionId)')));
 });
+
+
+test('OAuth cookies always consolidate into the canonical host cookie when central SSO is disabled', async () => {
+  const route = await read('../app/api/pi/session/route.ts');
+  assert.match(route, /if \(!ssoEnabled && cookieName === PI_OAUTH_SESSION_COOKIE\)/);
+  assert.match(route, /response\.cookies\.set\(PI_APP_SESSION_COOKIE, cookieValue/);
+  assert.match(route, /clearCookie\(response, PI_OAUTH_SESSION_COOKIE\)/);
+});
