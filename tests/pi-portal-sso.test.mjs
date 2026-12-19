@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomUUID, verify as cryptoVerify } from 'node:crypto';
+import { generateKeyPairSync, randomUUID, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import {
   PI_PORTAL_SSO_ISSUER,
   PI_PORTAL_SSO_CLIENTS,
@@ -100,10 +100,20 @@ test('Ed25519 assertion is signed for the exact Testnet portal audience', () => 
   assert.equal(payload.wallet_address, walletAddress);
   assert.deepEqual(payload.scope, ['username', 'wallet_address']);
   assert.equal(signature.length, 64);
+  const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
   assert.equal(cryptoVerify(null, Buffer.from(encodedHeader + '.' + encodedPayload), publicKey, signature), true);
+  assert.equal(cryptoVerify(null, Buffer.from(encodedHeader + '.' + encodedPayload), createPublicKey(publicKeyPem), signature), true);
+  assert.equal(UUID.test(payload.psid), true);
+  assert.equal(UUID.test(payload.jti), true);
+  assert.equal(/^G[A-Z2-7]{55}$/.test(payload.wallet_address), true);
+  assert.equal(Number.isSafeInteger(payload.iat), true);
+  assert.equal(Number.isSafeInteger(payload.exp), true);
+  assert.equal(payload.iat <= Math.floor((now + 1000) / 1000) + 30, true);
+  assert.equal(payload.exp > Math.floor((now + 1000) / 1000), true);
+  assert.equal(payload.exp - payload.iat <= 60, true);
 
   const verified = verifyPiPortalSsoAssertion(token, {
-    publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }),
+    publicKeyPem,
     expectedClientId: client.clientId,
     expectedIssuer: PI_PORTAL_SSO_ISSUER,
     now: now + 1000,
