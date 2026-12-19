@@ -111,3 +111,25 @@ test('marketplace mutations use the verified host cookie and are scoped to the a
   assert.match(route, /creatorHandle: typeof item\.creator_uid === 'string' && item\.creator_uid\.startsWith\('@'\)/);
   assert.match(route, /: '@pioneer'/);
 });
+
+
+test('marketplace writes report success only after durable Supabase confirmation', async () => {
+  const route = await read('../app/api/marketplace/route.ts');
+  const registerStart = route.indexOf("if (action === 'register_asset')");
+  const visibilityStart = route.indexOf("if (action === 'update_visibility')");
+  assert.ok(registerStart >= 0 && visibilityStart > registerStart);
+  const registration = route.slice(registerStart, visibilityStart);
+  assert.match(registration, /if \(!dbInsert\.ok\)[\s\S]*?registered: false[\s\S]*?persisted: false[\s\S]*?status: 503/);
+  assert.doesNotMatch(registration, /store\.developerAssets\s*=/);
+  assert.match(registration, /registered: true,\s*persisted: true,\s*persistenceMode: 'supabase'/);
+
+  const visibility = route.slice(visibilityStart);
+  assert.match(visibility, /if \(!dbRead\.ok\)[\s\S]*?persisted: false[\s\S]*?status: 503/);
+  assert.match(visibility, /if \(!ownerRecord \|\| !creatorUid\)[\s\S]*?status: 404/);
+  assert.match(visibility, /if \(!dbPatch\.ok\)[\s\S]*?persisted: false[\s\S]*?status: 503/);
+  assert.match(visibility, /updatedRows\.length !== 1/);
+  assert.match(visibility, /updatedRows\[0\]\.creator_uid !== creatorUid/);
+  assert.match(visibility, /updatedRows\[0\]\.visibility !== body\.visibility/);
+  assert.match(visibility, /updated: true,\s*persisted: true,\s*slug:/);
+  assert.doesNotMatch(visibility, /runtimeAsset|runtime_pending_migration|developerAssets/);
+});
