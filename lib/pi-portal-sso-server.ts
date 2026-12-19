@@ -13,6 +13,7 @@ const ALLOWED_RPCS = new Set([
   'pi_portal_sso_revoke_portal_session',
   'pi_portal_sso_revoke_session',
   'pi_portal_sso_is_session_active',
+  'pi_portal_sso_prune_expired',
 ]);
 
 export async function callPiPortalSsoRpc(name: string, body: Record<string, unknown>) {
@@ -73,4 +74,12 @@ export async function registerPiPortalSsoSession(input: {
     p_expires_at: new Date(input.expiresAt * 1000).toISOString(),
   });
   return result === true;
+}
+
+
+export async function prunePiPortalSsoExpired(batchSize = 100) {
+  const result = await callPiPortalSsoRpc('pi_portal_sso_prune_expired', {
+    p_batch_size: Math.min(1000, Math.max(1, Math.floor(batchSize))),
+  });
+  return typeof result === 'number' ? result : 0;
 }
