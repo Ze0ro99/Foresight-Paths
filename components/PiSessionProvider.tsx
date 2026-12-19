@@ -247,13 +247,38 @@ export function PiSessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOutAll = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
-      await Promise.allSettled([
-        fetch('/api/pi/auth', { method: 'DELETE', credentials: 'same-origin' }),
-        fetch('/api/pi/oauth-auth', { method: 'DELETE', credentials: 'same-origin' }),
-      ]);
-    } finally {
+      const authResponse = await fetch('/api/pi/auth', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const authResult = await authResponse.json().catch(() => null);
+      if (!authResponse.ok || authResult?.globalLogout === false) {
+        throw new Error(
+          typeof authResult?.error === 'string'
+            ? authResult.error
+            : 'تعذّر تأكيد إبطال جلسة Pi المركزية. أعد المحاولة قبل اعتبارك مسجّل الخروج.'
+        );
+      }
+
+      const oauthResponse = await fetch('/api/pi/oauth-auth', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      if (!oauthResponse.ok) {
+        const oauthResult = await oauthResponse.json().catch(() => null);
+        throw new Error(
+          typeof oauthResult?.error === 'string'
+            ? oauthResult.error
+            : 'تعذّر إنهاء جلسة OAuth القديمة. أعد المحاولة لتأكيد الخروج الكامل.'
+        );
+      }
+
       clearSession();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر تأكيد الخروج من كل جلسات Pi.');
+    } finally {
       setBusy(false);
     }
   }, [clearSession]);

@@ -58,3 +58,42 @@ test('supports a one-hour OAuth session lifetime', () => {
   assert.ok(openPiAppStudioSession(cookie, secret, now + 3599_000));
   assert.equal(openPiAppStudioSession(cookie, secret, now + 3600_000), null);
 });
+
+
+test('v2 sessions persist a server-minted sid and only a Pi-verified public wallet address', () => {
+  const now = 1_800_000_000_000;
+  const identity = {
+    sessionToken: 'appstudio-sensitive-session-token',
+    sessionId: '123e4567-e89b-42d3-a456-426614174000',
+    user: {
+      uid: 'appstudio-uid',
+      username: 'appstudio-user',
+      walletAddress: 'GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVW',
+    },
+  };
+  const cookie = sealPiAppStudioSession(identity, secret, now);
+  assert.equal(cookie.split('.')[0], 'v2');
+  assert.equal(cookie.includes(identity.sessionToken), false);
+  assert.equal(cookie.includes(identity.user.walletAddress), false);
+  assert.deepEqual(openPiAppStudioSession(cookie, secret, now + 1000), {
+    sessionToken: identity.sessionToken,
+    uid: identity.user.uid,
+    username: identity.user.username,
+    expiresAt: Math.floor(now / 1000) + PI_APP_SESSION_TTL_SECONDS,
+    sessionId: identity.sessionId,
+    walletAddress: identity.user.walletAddress,
+  });
+});
+
+test('v2 session cookies reject malformed session identifiers and wallet addresses', () => {
+  assert.throws(() => sealPiAppStudioSession({
+    sessionToken: 'token',
+    sessionId: 'not-a-uuid',
+    user: { uid: 'uid', username: 'name' },
+  }, secret));
+  assert.throws(() => sealPiAppStudioSession({
+    sessionToken: 'token',
+    sessionId: '123e4567-e89b-42d3-a456-426614174000',
+    user: { uid: 'uid', username: 'name', walletAddress: 'G-not-a-public-key' },
+  }, secret));
+});
