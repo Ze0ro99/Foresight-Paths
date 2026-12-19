@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getVerifiedPiCookieSession, isSameOriginRequest } from "@/lib/pi-cookie-session";
 
 export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 16 * 1024;
 
 export async function POST(request: NextRequest) {
-  const authorization = request.headers.get("authorization") || "";
-  if (!/^Bearer\s+\S{20,4096}$/i.test(authorization)) {
-    return NextResponse.json({ ok: false, error: "Sign in with Pi Browser to use your private workbench." }, { status: 401 });
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ ok: false, error: "Same-origin requests are required." }, { status: 403 });
+  }
+  const auth = await getVerifiedPiCookieSession(request);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { ok: false, error: auth.status === 503 ? "Pi session verification is temporarily unavailable." : "Sign in with Pi Browser to use your private workbench." },
+      { status: auth.status },
+    );
   }
 
   const declaredLength = Number(request.headers.get("content-length") || "0");
@@ -29,7 +36,7 @@ export async function POST(request: NextRequest) {
       method: "POST",
       headers: {
         apikey: publishableKey,
-        Authorization: authorization,
+        Authorization: "Bearer " + auth.session.serverAccessToken,
         "Content-Type": "application/json",
         Accept: "application/json",
       },

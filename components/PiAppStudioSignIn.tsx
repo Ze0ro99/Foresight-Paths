@@ -12,6 +12,7 @@ export default function PiAppStudioSignIn() {
     error: globalError,
     setAuthenticatedSession,
     setSessionError,
+    signInWithPiBrowser,
     signOutAll,
   } = usePiSession();
 
@@ -50,10 +51,26 @@ export default function PiAppStudioSignIn() {
         if (!response.ok || !data.authenticated || typeof data.user?.username !== 'string') {
           throw new Error(data.error || 'Pi OAuth identity verification failed.');
         }
+        const hostSessionResponse = await fetch('/api/pi/session', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        });
+        const hostSession = await hostSessionResponse.json().catch(() => ({}));
+        if (
+          !hostSessionResponse.ok
+          || hostSession.authenticated !== true
+          || hostSession.user?.uid !== data.user.uid
+          || hostSession.user?.username !== data.user.username
+        ) {
+          throw new Error(
+            typeof hostSession.error === 'string'
+              ? hostSession.error
+              : 'Pi OAuth did not establish the unified host session. Sign out and retry.'
+          );
+        }
         setAuthenticatedSession({
-          user: data.user,
-          accessToken,
-          authMethod: 'oauth',
+          user: hostSession.user,
+          authMethod: hostSession.method === 'oauth' ? 'oauth' : 'appstudio',
         });
       })
       .catch((cause) => setSessionError(cause instanceof Error ? cause.message : 'Pi OAuth sign-in failed.'))
@@ -64,27 +81,8 @@ export default function PiAppStudioSignIn() {
     setLocalBusy(true);
     setSessionError(null);
     try {
-      if (!window.Pi) throw new Error('Pi SDK is not available. Open this app in Pi Browser and try again.');
-      await initializePiSdk();
-      const auth = await window.Pi.authenticate(['username'], () => {
-        // Incomplete-payment recovery is handled strictly inside the payment flow.
-      });
-      if (!auth?.accessToken) throw new Error('Pi authentication did not return an access token.');
-      const response = await fetch('/api/pi/auth', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken: auth.accessToken }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.authenticated || typeof data.user?.username !== 'string') {
-        throw new Error(data.error || 'App Studio could not verify this Pi account.');
-      }
-      setAuthenticatedSession({
-        user: data.user,
-        accessToken: auth.accessToken,
-        authMethod: 'appstudio',
-      });
+      const signedInUser = await signInWithPiBrowser();
+      if (!signedInUser) throw new Error('Pi sign-in could not establish a verified host session.');
     } catch (cause) {
       setSessionError(cause instanceof Error ? cause.message : 'Pi sign-in failed.');
     } finally {

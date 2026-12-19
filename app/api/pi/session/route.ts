@@ -120,6 +120,20 @@ async function verifiedSessionResponse(
       if (mustConsolidateOAuth) clearCookie(response, PI_OAUTH_SESSION_COOKIE);
     }
 
+    if (!ssoEnabled && cookieName === PI_OAUTH_SESSION_COOKIE) {
+      // Even without the central SSO registry, in-app services use one canonical
+      // HttpOnly host cookie. Consolidate OAuth before reporting the session.
+      const remainingSeconds = Math.max(1, session.expiresAt - Math.floor(Date.now() / 1000));
+      response.cookies.set(PI_APP_SESSION_COOKIE, cookieValue, {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'none',
+        path: '/',
+        maxAge: remainingSeconds,
+      });
+      clearCookie(response, PI_OAUTH_SESSION_COOKIE);
+    }
+
     return response;
   } catch (error) {
     const status = error instanceof PiAppStudioAuthError ? error.status : 503;
