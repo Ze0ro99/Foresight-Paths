@@ -111,8 +111,8 @@ test('Ed25519 assertion is signed for the exact Testnet portal audience', () => 
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
   assert.equal(cryptoVerify(null, Buffer.from(encodedHeader + '.' + encodedPayload), publicKey, signature), true);
   assert.equal(cryptoVerify(null, Buffer.from(encodedHeader + '.' + encodedPayload), createPublicKey(publicKeyPem), signature), true);
-  assert.equal(UUID.test(payload.psid), true);
-  assert.equal(UUID.test(payload.jti), true);
+  assert.equal(isValidPiSessionId(payload.psid), true);
+  assert.equal(isValidPiSessionId(payload.jti), true);
   assert.equal(/^G[A-Z2-7]{55}$/.test(payload.wallet_address), true);
   assert.equal(Number.isSafeInteger(payload.iat), true);
   assert.equal(Number.isSafeInteger(payload.exp), true);
