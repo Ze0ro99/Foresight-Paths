@@ -102,7 +102,7 @@ const PROTOCOL_UI: Record<
     headerDecodedHeading: 'ترويسة x402 المفككة (PAYMENT-REQUIRED / PAYMENT-RESPONSE)',
     sdkSectionTitle: 'مختبر التحقق الخادمي Pi SDK v2.0 وعقد الأمان (ECONOMIC_ENGINE_API_CONTRACT)',
     sdkDesc:
-      'يستخدم SDK الرسمي لمصادقة Pi ثم يتحقق الخادم من accessToken عبر App Studio. المدفوعات والمكافآت لا تمنح أي استحقاق قبل إعداد سجل طلبات دائم والتحقق الكامل.',
+      'تُنشأ جلسة Pi الموحدة عبر الخادم وتُحفظ في Cookie مشفرة HttpOnly؛ يعيد الخادم التحقق من هوية Pi قبل كل إجراء محمي. المدفوعات والمكافآت لا تمنح أي استحقاق قبل إعداد سجل طلبات دائم والتحقق الكامل.',
     btnAuthMe: '1. تحقق الهوية (/api/pi/verify · auth_me)',
     btnU2AFlow: '2. دورة الدفع معطّلة حتى إعداد سجل الطلبات',
     btnAdsVerify: '3. مكافآت الإعلانات معطّلة',
@@ -320,7 +320,7 @@ const PROTOCOL_UI: Record<
       {
         step: '2. Validasi Server App Studio',
         detail:
-          'Permintaan langganan dan voting KYC mengirim Bearer accessToken ke server untuk verifikasi App Studio.',
+          'Sesi Pi terpadu dibuat oleh server dalam cookie terenkripsi HttpOnly; server memverifikasi ulang identitas Pi sebelum tindakan terlindungi. Pembayaran dan hadiah tetap dinonaktifkan sampai ledger dan verifikasi lengkap siap.',
       },
       {
         step: '3. Alur U2A direncanakan (dinonaktifkan)',
@@ -384,7 +384,7 @@ const PROTOCOL_UI: Record<
       {
         step: '2. Xác Minh App Studio Trên Máy Chủ',
         detail:
-          'Nâng cấp gói hoặc bỏ phiếu KYC gửi Bearer accessToken tới máy chủ để kiểm chứng với App Studio.',
+          'Phiên Pi thống nhất được máy chủ tạo trong cookie HttpOnly được mã hóa; máy chủ xác minh lại danh tính Pi trước mọi thao tác được bảo vệ. Thanh toán và phần thưởng vẫn tắt cho đến khi sổ cái và quy trình xác minh hoàn chỉnh sẵn sàng.',
       },
       {
         step: '3. Quy trình U2A dự kiến (đã tắt)',
