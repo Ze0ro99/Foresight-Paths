@@ -16,7 +16,6 @@ import {
   PIRC_STANDARDS_I18N,
 } from '@/lib/i18n-data';
 import { AppLocale } from '@/lib/types';
-import { initializePiSdk } from '@/lib/pi-sdk-client';
 
 interface HealthPayload {
   protocol: string;
@@ -528,44 +527,9 @@ export default function ProtocolGatewayView({
         return;
       }
 
-      if (!window.Pi) {
-        setSdkHttpStatus(503);
-        setSdkResponseJson(
-          JSON.stringify(
-            {
-              status: 'pi_sdk_unavailable',
-              error: 'Open this app inside Pi Browser after the official Pi SDK has loaded.',
-            },
-            null,
-            2
-          )
-        );
-        return;
-      }
-
-      await initializePiSdk();
-      const auth = await window.Pi.authenticate(
-        ['username'],
-        (payment) => {
-          setSdkResponseJson(
-            JSON.stringify(
-              {
-                status: 'incomplete_payment_found',
-                note: 'An interrupted Pi payment was detected. It must be recovered against its server payment record before any entitlement is granted.',
-                payment,
-              },
-              null,
-              2
-            )
-          );
-        }
-      );
-
-      const res = await fetch('/api/pi/auth', {
-        method: 'POST',
+      const res = await fetch('/api/pi/session', {
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken: auth.accessToken }),
+        cache: 'no-store',
       });
       const data = await res.json();
       setSdkHttpStatus(res.status);
@@ -576,7 +540,7 @@ export default function ProtocolGatewayView({
               authenticated: data.authenticated === true,
               user: data.user ?? null,
             },
-            identitySource: 'App Studio server response only',
+            identitySource: 'Server-verified HttpOnly host session cookie',
           },
           null,
           2
