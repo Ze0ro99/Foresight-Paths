@@ -158,7 +158,9 @@ test('assertions reject wrong issuer, wrong audience, tampering and expiry', () 
   assert.equal(verifyPiPortalSsoAssertion(token, {
     publicKeyPem, expectedClientId: client.clientId, expectedIssuer: 'https://wrong.example', now: now + 1000,
   }), null);
-  assert.equal(verifyPiPortalSsoAssertion(token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A'), {
+  const tokenParts = token.split('.');
+  tokenParts[2] = (tokenParts[2][0] === 'A' ? 'B' : 'A') + tokenParts[2].slice(1);
+  assert.equal(verifyPiPortalSsoAssertion(tokenParts.join('.'), {
     publicKeyPem, expectedClientId: client.clientId, now: now + 1000,
   }), null);
   assert.equal(verifyPiPortalSsoAssertion(token, {
