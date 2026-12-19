@@ -86,6 +86,7 @@ test('payments scope remains limited to explicit Testnet payment/simulation acti
   assert.doesNotMatch(cloud, /setAccessToken|setUsername\(auth\.user/);
   assert.match(sandbox, /authenticate\([\s\S]*?\['username', 'payments'\]/);
   assert.match(sandbox, /body: JSON\.stringify\(\{ accessToken: auth\.accessToken \}\)/);
+  assert.doesNotMatch(sandbox, /accessToken:\s*auth\.accessToken\s*,\s*authMethod/);
 });
 
 test('financial fee routing remains isolated from the identity-only refactor', async () => {
