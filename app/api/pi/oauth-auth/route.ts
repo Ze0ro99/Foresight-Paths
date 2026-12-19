@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyPiOAuthAccessToken, PiOAuthAuthError } from '@/lib/pi-oauth-auth.mjs';
+import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
+import { revokePiPortalSsoSession } from '@/lib/pi-portal-sso-server';
 import {
   openPiAppStudioSession,
   sealPiAppStudioSession,
@@ -83,7 +85,27 @@ export async function DELETE(req: NextRequest) {
   if (req.headers.get('origin') !== req.nextUrl.origin) {
     return noStore(NextResponse.json({ error: 'Same-origin logout is required.' }, { status: 403 }));
   }
-  const response = NextResponse.json({ authenticated: false });
+  const session = readOAuthSession(req);
+  if (isPiPortalSsoEnabled(process.env) && session?.sessionId) {
+    try {
+      const revoked = await revokePiPortalSsoSession(session.sessionId);
+      if (!revoked) {
+        return noStore(NextResponse.json({
+          authenticated: false,
+          globalLogout: false,
+          error: 'The central OAuth session could not be revoked. Retry logout to stop portal sessions.',
+        }, { status: 503 }));
+      }
+    } catch {
+      return noStore(NextResponse.json({
+        authenticated: false,
+        globalLogout: false,
+        error: 'The central Testnet session registry is unavailable. Retry logout to confirm global sign-out.',
+      }, { status: 503 }));
+    }
+  }
+
+  const response = NextResponse.json({ authenticated: false, globalLogout: true });
   response.cookies.set(PI_OAUTH_SESSION_COOKIE, '', {
     httpOnly: true,
     secure: true,
