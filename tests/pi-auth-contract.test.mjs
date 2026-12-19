@@ -20,11 +20,15 @@ test('awaits Pi SDK v2 initialization without passing sandbox', async () => {
   assert.match(sdk, /createPayment: \(paymentData: PiPaymentData, callbacks: PiPaymentCallbacks\)/);
 });
 
-test('App Studio identity sign-in requests username only and submits only the access token', async () => {
+test('App Studio sign-in delegates to the shared username-only host session', async () => {
   const login = await read('../components/PiAppStudioSignIn.tsx');
-  assert.match(login, /authenticate\(\s*\[\s*'username'\s*\]/);
-  assert.match(login, /body: JSON\.stringify\(\{ accessToken: auth\.accessToken \}\)/);
-  assert.doesNotMatch(login, /auth\.user\??\.(uid|username)/);
+  const provider = await read('../components/PiSessionProvider.tsx');
+  assert.match(login, /signInWithPiBrowser/);
+  assert.doesNotMatch(login, /window\.Pi\.authenticate|authenticate\(\s*\[\s*'username'\s*\]/);
+  assert.match(provider, /window\.Pi\.authenticate\(\['username'\]/);
+  assert.match(provider, /body: JSON\.stringify\(\{ accessToken: auth\.accessToken \}\)/);
+  assert.match(provider, /setAuthenticatedSession\(\{ user: authData\.user, authMethod: 'appstudio' \}\)/);
+  assert.doesNotMatch(provider, /sessionStorage\.setItem|localStorage|setAccessToken/);
 });
 
 test('App Studio route verifies the access token server-side and does not trust client identity', async () => {
@@ -63,11 +67,12 @@ test('Testnet purchase metadata is bounded to server-known demo plans and no ent
   assert.doesNotMatch(panel, /PI_API_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY/);
 });
 
-test('protocol gateway initializes Pi SDK before requesting username-only authentication', async () => {
+test('protocol gateway diagnostic reuses the verified host session without duplicate Pi authentication', async () => {
   const protocol = await read('../components/ProtocolGatewayView.tsx');
-  assert.match(protocol, /initializePiSdk\(/);
-  assert.match(protocol, /await initializePiSdk\(\)/);
-  assert.match(protocol, /authenticate\(\s*\[\s*'username'\s*\]/);
+  assert.match(protocol, /fetch\('\/api\/pi\/session'/);
+  assert.match(protocol, /credentials:\s*'same-origin'/);
+  assert.match(protocol, /Server-verified HttpOnly host session cookie/);
+  assert.doesNotMatch(protocol, /initializePiSdk\(|window\.Pi\.authenticate/);
 });
 
 test('Pi App Studio sessions use encrypted HttpOnly cookies', async () => {
