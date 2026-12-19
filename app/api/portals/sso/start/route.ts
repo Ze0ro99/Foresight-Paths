@@ -52,9 +52,6 @@ export async function POST(req: NextRequest) {
     return noStore(NextResponse.json({ error: 'The Testnet SSO client or state is invalid.' }, { status: 400 }));
   }
 
-  // Best-effort bounded cleanup keeps expired opaque codes and portal sessions from accumulating.
-  try { await prunePiPortalSsoExpired(100); } catch { /* Authentication itself remains authoritative and fail-closed. */ }
-
   const sessionSecret = process.env.PI_APP_SESSION_SECRET;
   const encrypted = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
   if (!sessionSecret || sessionSecret.length < 32 || !encrypted) {
@@ -79,6 +76,9 @@ export async function POST(req: NextRequest) {
     if (stored.walletAddress && stored.walletAddress !== verified.walletAddress) {
       return noStore(NextResponse.json({ error: 'The consented Pi wallet address changed. Sign in again.' }, { status: 401 }));
     }
+
+    // Cleanup runs only after a live, Pi-verified Testnet host session is proven.
+    try { await prunePiPortalSsoExpired(100); } catch { /* Pruning is best effort; issuance still checks session and expiry. */ }
 
     const sessionId = stored.sessionId || randomUUID();
     const remainingTtl = Math.max(1, Math.min(PI_APP_SESSION_TTL_SECONDS, stored.expiresAt - Math.floor(Date.now() / 1000)));
