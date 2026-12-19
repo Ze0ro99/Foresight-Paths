@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { exchangePiAccessToken, PiAppStudioAuthError, verifyPiAccessToken } from '@/lib/pi-appstudio-auth.mjs';
+import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
+import { callPiPortalSsoRpc, isPiPortalSsoSessionActive, revokePiPortalSsoSession } from '@/lib/pi-portal-sso-server';
 import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
@@ -55,6 +58,15 @@ export async function GET(req: NextRequest) {
         { authenticated: false, error: 'Pi session identity changed.' },
         { status: 401 },
       )));
+    }
+
+    if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
+      if (!(await isPiPortalSsoSessionActive(session.sessionId))) {
+        return clearSessionCookie(noStore(NextResponse.json(
+          { authenticated: false, error: 'The central Testnet session has been revoked or expired.' },
+          { status: 401 },
+        )));
+      }
     }
 
     return noStore(NextResponse.json({
@@ -114,6 +126,20 @@ export async function POST(req: NextRequest) {
       sessionId: randomUUID(),
       user: platformUser,
     };
+    if (isPiPortalSsoEnabled(process.env)) {
+      const expiresAt = new Date(Date.now() + PI_APP_SESSION_TTL_SECONDS * 1000).toISOString();
+      const registered = await callPiPortalSsoRpc('pi_portal_sso_register_session', {
+        p_session_id: verified.sessionId,
+        p_pi_uid: verified.user.uid,
+        p_username: verified.user.username,
+        p_wallet_address: verified.user.walletAddress ?? null,
+        p_network: 'testnet',
+        p_expires_at: expiresAt,
+      });
+      if (registered !== true) {
+        return noStore(NextResponse.json({ error: 'The central Testnet Pi session registry is unavailable.' }, { status: 503 }));
+      }
+    }
     const encryptedSession = sealPiAppStudioSession(verified, secret);
     if (encryptedSession.length > 3800) {
       return noStore(NextResponse.json({ error: 'App Studio session is too large for a secure browser cookie.' }, { status: 502 }));
@@ -145,7 +171,28 @@ export async function DELETE(req: NextRequest) {
     return noStore(NextResponse.json({ error: 'Same-origin logout is required.' }, { status: 403 }));
   }
 
-  const response = NextResponse.json({ authenticated: false });
+  const secret = process.env.PI_APP_SESSION_SECRET;
+  const encrypted = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
+  const session = secret && encrypted ? openPiAppStudioSession(encrypted, secret) : null;
+  if (isPiPortalSsoEnabled(process.env) && session?.sessionId) {
+    try {
+      const revoked = await revokePiPortalSsoSession(session.sessionId);
+      if (!revoked) {
+        return noStore(NextResponse.json({
+          authenticated: false,
+          globalLogout: false,
+          error: 'The central Testnet session could not be revoked. Retry logout to stop every portal session.',
+        }, { status: 503 }));
+      }
+    } catch {
+      return noStore(NextResponse.json({
+        authenticated: false,
+        globalLogout: false,
+        error: 'The central Testnet session registry is unavailable. Retry logout to confirm global sign-out.',
+      }, { status: 503 }));
+    }
+  }
+  const response = NextResponse.json({ authenticated: false, globalLogout: true });
   clearSessionCookie(response);
   return noStore(response);
 }
