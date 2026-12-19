@@ -17,13 +17,10 @@ import {
 } from 'lucide-react';
 import { AppLocale, GlobalSensedSignal } from '@/lib/types';
 import { initializePiSdk } from '@/lib/pi-sdk-client';
+import { usePiSession } from '@/components/PiSessionProvider';
 import AgentActivityFlowGraph from '@/components/AgentActivityFlowGraph';
 import { formatStroopsAsPi, isValidPiWalletAddress, isValidSubscriptionServiceId, maxSubscriptionPeriods } from '@/lib/pi-subscription-sim.mjs';
 
-type PiAuthResponse = {
-  accessToken: string;
-  user?: { username?: string };
-};
 type Template = {
   template_key: string;
   name: string;
@@ -167,8 +164,8 @@ export default function CloudAgentView({
   const ar = locale === 'ar';
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkError, setSdkError] = useState<string | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [username, setUsername] = useState<string | null>(null);
+  const { isAuthenticated, user, signInWithPiBrowser } = usePiSession();
+  const username = user?.username || null;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -264,13 +261,11 @@ export default function CloudAgentView({
     };
   }, [locale]);
 
-  const callWorkbench = async (token: string, action: string, payload: Record<string, unknown> = {}) => {
+  const callWorkbench = async (action: string, payload: Record<string, unknown> = {}) => {
     const response = await fetch('/api/agents/workbench', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token,
-      },
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, locale: ar ? 'ar' : 'en', ...payload }),
       cache: 'no-store',
     });
@@ -301,22 +296,18 @@ export default function CloudAgentView({
   const signIn = async () => {
     setError(null);
     setNotice(null);
-    if (!sdkReady || !window.Pi) {
+    if (!sdkReady) {
       setError(sdkError || copy.sdkWait);
       return;
     }
     setBusy('auth');
     try {
-      const auth = await window.Pi.authenticate(['username'], () => undefined);
-      if (!auth?.accessToken) throw new Error(ar ? 'لم يُرجع Pi رمز جلسة صالحًا.' : 'Pi did not return a valid session token.');
-      setAccessToken(auth.accessToken);
-      setUsername(auth.user?.username || null);
-      const snapshot = await callWorkbench(auth.accessToken, 'bootstrap');
+      const signedInUser = await signInWithPiBrowser();
+      if (!signedInUser) throw new Error(ar ? 'تعذر إنشاء جلسة Pi موثوقة.' : 'A verified Pi host session could not be established.');
+      const snapshot = await callWorkbench('bootstrap');
       applySnapshot(snapshot);
       setNotice(ar ? 'تم التحقق من هويتك وفتح مساحة العمل.' : 'Your Pi identity was verified and your workbench is ready.');
     } catch (reason) {
-      setAccessToken(null);
-      setUsername(null);
       setError(reason instanceof Error ? reason.message : (ar ? 'تعذر تسجيل الدخول.' : 'Pi sign-in failed.'));
     } finally {
       setBusy(null);
@@ -324,11 +315,11 @@ export default function CloudAgentView({
   };
 
   const refresh = async () => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy('refresh');
     setError(null);
     try {
-      const snapshot = await callWorkbench(accessToken, 'bootstrap');
+      const snapshot = await callWorkbench('bootstrap');
       applySnapshot(snapshot);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : (ar ? 'تعذر تحديث البيانات.' : 'Could not refresh the workbench.'));
@@ -339,12 +330,12 @@ export default function CloudAgentView({
 
   const createAgent = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy('create-agent');
     setError(null);
     setNotice(null);
     try {
-      const response = await callWorkbench(accessToken, 'create_agent', {
+      const response = await callWorkbench('create_agent', {
         templateKey,
         name: agentName,
         mission,
@@ -362,12 +353,12 @@ export default function CloudAgentView({
   };
 
   const runAgent = async (agent: Agent) => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy('run:' + agent.id);
     setError(null);
     setNotice(null);
     try {
-      const response = await callWorkbench(accessToken, 'run_agent', { agentId: agent.id });
+      const response = await callWorkbench('run_agent', { agentId: agent.id });
       setLatestResult(response.result as RunResult);
       setRecentRuns((current) => [{ ...response.run, result: response.result }, ...current].slice(0, 10));
       setSelectedAgentId(agent.id);
@@ -381,12 +372,12 @@ export default function CloudAgentView({
 
   const createProposal = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy('proposal');
     setError(null);
     setNotice(null);
     try {
-      const response = await callWorkbench(accessToken, 'create_proposal', {
+      const response = await callWorkbench('create_proposal', {
         title: proposalTitle,
         summary: proposalSummary,
         kind: proposalKind,
@@ -405,11 +396,11 @@ export default function CloudAgentView({
   };
 
   const vote = async (proposal: Proposal, direction: 'for' | 'against') => {
-    if (!accessToken || proposal.myVote) return;
+    if (!isAuthenticated || proposal.myVote) return;
     setBusy('vote:' + proposal.id);
     setError(null);
     try {
-      const result = await callWorkbench(accessToken, 'vote', { proposalId: proposal.id, vote: direction });
+      const result = await callWorkbench('vote', { proposalId: proposal.id, vote: direction });
       setProposals((current) => current.map((item) => item.id === proposal.id
         ? { ...item, votesFor: result.votesFor, votesAgainst: result.votesAgainst, myVote: direction }
         : item));
@@ -422,12 +413,12 @@ export default function CloudAgentView({
 
   const saveSubscriptionPreview = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setBusy('subscription');
     setError(null);
     setNotice(null);
     try {
-      const response = await callWorkbench(accessToken, 'subscription_preview', {
+      const response = await callWorkbench('subscription_preview', {
         planKey,
         serviceId,
         periods,
@@ -473,8 +464,8 @@ export default function CloudAgentView({
       // no-signature Testnet simulation. The SDK calls below are simulate-only.
       const auth = await pi.authenticate(['username', 'payments'], () => undefined);
       if (!auth?.accessToken) throw new Error('PI_AUTH_FAILED');
-      setAccessToken(auth.accessToken);
-      if (auth.user?.username) setUsername(auth.user.username);
+      
+      
 
       const api = subscriptionApi;
       const rawService = await api.getService(subscriberAddress.trim(), serviceId.trim(), { mode: 'simulate' });
@@ -577,7 +568,7 @@ export default function CloudAgentView({
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {accessToken ? (
+            {isAuthenticated ? (
               <>
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -595,8 +586,8 @@ export default function CloudAgentView({
             )}
           </div>
         </div>
-        {!sdkReady && !accessToken && <p className="mt-3 text-xs text-amber-200">{sdkError || copy.sdkWait}</p>}
-        {!accessToken && <p className="mt-3 text-xs text-slate-400">{copy.signInFirst}</p>}
+        {!sdkReady && !isAuthenticated && <p className="mt-3 text-xs text-amber-200">{sdkError || copy.sdkWait}</p>}
+        {!isAuthenticated && <p className="mt-3 text-xs text-slate-400">{copy.signInFirst}</p>}
         {error && <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-rose-400/20 bg-rose-950/30 p-3 text-xs text-rose-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{error}</div>}
         {notice && <div role="status" className="mt-3 flex items-start gap-2 rounded-lg border border-emerald-400/20 bg-emerald-950/20 p-3 text-xs text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{notice}</div>}
       </section>
@@ -627,21 +618,21 @@ export default function CloudAgentView({
           <form onSubmit={createAgent} className="space-y-3">
             <div>
               <label htmlFor="agent-template" className="mb-1 block text-xs text-slate-300">{copy.templates}</label>
-              <select id="agent-template" value={templateKey} onChange={(event) => setTemplateKey(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs text-white" disabled={!accessToken}>
+              <select id="agent-template" value={templateKey} onChange={(event) => setTemplateKey(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs text-white" disabled={!isAuthenticated}>
                 {templates.map((item) => <option key={item.template_key} value={item.template_key}>{item.name}</option>)}
               </select>
               {selectedTemplate && <p className="mt-1 text-[11px] leading-5 text-slate-400">{selectedTemplate.description} {selectedTemplate.requires_external_credentials ? (ar ? 'يتطلب موصل بيانات خارجيًا.' : 'Requires an external data connector.') : ''}</p>}
             </div>
             <div>
               <label htmlFor="agent-name" className="mb-1 block text-xs text-slate-300">{copy.agentName}</label>
-              <input id="agent-name" value={agentName} onChange={(event) => setAgentName(event.target.value)} minLength={2} maxLength={80} required placeholder={ar ? 'مثال: مراقب المخاطر الرقمية' : 'e.g. Digital Risk Watch'} className="w-full rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs text-white placeholder:text-slate-600" disabled={!accessToken} />
+              <input id="agent-name" value={agentName} onChange={(event) => setAgentName(event.target.value)} minLength={2} maxLength={80} required placeholder={ar ? 'مثال: مراقب المخاطر الرقمية' : 'e.g. Digital Risk Watch'} className="w-full rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs text-white placeholder:text-slate-600" disabled={!isAuthenticated} />
             </div>
             <div>
               <label htmlFor="agent-mission" className="mb-1 block text-xs text-slate-300">{copy.mission}</label>
-              <textarea id="agent-mission" value={mission} onChange={(event) => setMission(event.target.value)} minLength={5} maxLength={1200} required rows={3} placeholder={ar ? 'حدد الهدف والنطاق وما الذي يجب مراقبته...' : 'Describe the goal, scope, and what should be monitored...'} className="w-full resize-y rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs leading-5 text-white placeholder:text-slate-600" disabled={!accessToken} />
+              <textarea id="agent-mission" value={mission} onChange={(event) => setMission(event.target.value)} minLength={5} maxLength={1200} required rows={3} placeholder={ar ? 'حدد الهدف والنطاق وما الذي يجب مراقبته...' : 'Describe the goal, scope, and what should be monitored...'} className="w-full resize-y rounded-lg border border-white/10 bg-[#090a12] px-3 py-2.5 text-xs leading-5 text-white placeholder:text-slate-600" disabled={!isAuthenticated} />
             </div>
             {selectedTemplate && <p className="text-[11px] leading-5 text-amber-200/80">{selectedTemplate.safety_notes}</p>}
-            <button type="submit" disabled={!accessToken || busy === 'create-agent' || agents.length >= 20} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-40">
+            <button type="submit" disabled={!isAuthenticated || busy === 'create-agent' || agents.length >= 20} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-violet-600 px-3 py-2.5 text-xs font-semibold text-white hover:bg-violet-500 disabled:opacity-40">
               <Plus className="h-4 w-4" aria-hidden="true" />{busy === 'create-agent' ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : copy.create}
             </button>
           </form>
@@ -665,7 +656,7 @@ export default function CloudAgentView({
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <button type="button" onClick={() => setSelectedAgentId(agent.id)} className="text-[11px] text-violet-200 hover:text-white">{ar ? 'اختيار الوكيل' : 'Select agent'}</button>
-                  <button type="button" onClick={() => void runAgent(agent)} disabled={!accessToken || Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-md bg-sky-600/90 px-3 py-2 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-40">
+                  <button type="button" onClick={() => void runAgent(agent)} disabled={!isAuthenticated || Boolean(busy)} className="inline-flex items-center gap-1.5 rounded-md bg-sky-600/90 px-3 py-2 text-[11px] font-semibold text-white hover:bg-sky-500 disabled:opacity-40">
                     <Play className="h-3.5 w-3.5" aria-hidden="true" />{busy === 'run:' + agent.id ? (ar ? 'جارٍ التحليل…' : 'Analyzing…') : copy.run}
                   </button>
                 </div>
@@ -738,14 +729,14 @@ export default function CloudAgentView({
         <div className="rounded-xl border border-white/10 bg-[#10111b] p-4">
           <div className="mb-3 flex items-center gap-2"><Vote className="h-4 w-4 text-emerald-300" aria-hidden="true" /><h3 className="font-bold text-white">{copy.proposals}</h3></div>
           <form onSubmit={createProposal} className="mb-4 space-y-2 rounded-lg border border-white/10 bg-[#0a0b13] p-3">
-            <select value={proposalKind} onChange={(event) => setProposalKind(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!accessToken}>
+            <select value={proposalKind} onChange={(event) => setProposalKind(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!isAuthenticated}>
               <option value="agent">{ar ? 'وكيل ذكاء اصطناعي' : 'AI agent'}</option>
               <option value="smart_contract">{ar ? 'تصميم عقد ذكي' : 'Smart contract design'}</option>
               <option value="subscription">{ar ? 'خطة اشتراك' : 'Subscription plan'}</option>
             </select>
-            <input value={proposalTitle} onChange={(event) => setProposalTitle(event.target.value)} required minLength={3} maxLength={120} placeholder={copy.proposalTitle} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white placeholder:text-slate-600" disabled={!accessToken} />
-            <textarea value={proposalSummary} onChange={(event) => setProposalSummary(event.target.value)} required minLength={10} maxLength={2000} rows={3} placeholder={copy.proposalSummary} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs leading-5 text-white placeholder:text-slate-600" disabled={!accessToken} />
-            <button type="submit" disabled={!accessToken || busy === 'proposal'} className="w-full rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40">{busy === 'proposal' ? (ar ? 'جارٍ الإرسال…' : 'Submitting…') : copy.submitProposal}</button>
+            <input value={proposalTitle} onChange={(event) => setProposalTitle(event.target.value)} required minLength={3} maxLength={120} placeholder={copy.proposalTitle} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white placeholder:text-slate-600" disabled={!isAuthenticated} />
+            <textarea value={proposalSummary} onChange={(event) => setProposalSummary(event.target.value)} required minLength={10} maxLength={2000} rows={3} placeholder={copy.proposalSummary} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs leading-5 text-white placeholder:text-slate-600" disabled={!isAuthenticated} />
+            <button type="submit" disabled={!isAuthenticated || busy === 'proposal'} className="w-full rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40">{busy === 'proposal' ? (ar ? 'جارٍ الإرسال…' : 'Submitting…') : copy.submitProposal}</button>
           </form>
           <div className="space-y-2">
             {proposals.map((proposal) => (
@@ -757,8 +748,8 @@ export default function CloudAgentView({
                   <span>{proposal.execution_state === 'not_executed' ? (ar ? 'لم يُنفّذ' : 'Not executed') : proposal.execution_state}</span>
                 </div>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => void vote(proposal, 'for')} disabled={!accessToken || Boolean(proposal.myVote) || Boolean(busy)} className="rounded-md border border-emerald-400/20 px-3 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-40">{proposal.myVote === 'for' ? copy.alreadyVoted : copy.voteFor}</button>
-                  <button type="button" onClick={() => void vote(proposal, 'against')} disabled={!accessToken || Boolean(proposal.myVote) || Boolean(busy)} className="rounded-md border border-rose-400/20 px-3 py-1.5 text-[11px] text-rose-200 hover:bg-rose-500/10 disabled:opacity-40">{proposal.myVote === 'against' ? copy.alreadyVoted : copy.voteAgainst}</button>
+                  <button type="button" onClick={() => void vote(proposal, 'for')} disabled={!isAuthenticated || Boolean(proposal.myVote) || Boolean(busy)} className="rounded-md border border-emerald-400/20 px-3 py-1.5 text-[11px] text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-40">{proposal.myVote === 'for' ? copy.alreadyVoted : copy.voteFor}</button>
+                  <button type="button" onClick={() => void vote(proposal, 'against')} disabled={!isAuthenticated || Boolean(proposal.myVote) || Boolean(busy)} className="rounded-md border border-rose-400/20 px-3 py-1.5 text-[11px] text-rose-200 hover:bg-rose-500/10 disabled:opacity-40">{proposal.myVote === 'against' ? copy.alreadyVoted : copy.voteAgainst}</button>
                 </div>
               </article>
             ))}
@@ -771,20 +762,20 @@ export default function CloudAgentView({
           <form onSubmit={saveSubscriptionPreview} className="space-y-3 rounded-lg border border-white/10 bg-[#0a0b13] p-3">
             <div>
               <label className="mb-1 block text-xs text-slate-300">{copy.plan}</label>
-              <select value={planKey} onChange={(event) => setPlanKey(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!accessToken}>
+              <select value={planKey} onChange={(event) => setPlanKey(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!isAuthenticated}>
                 {PLAN_OPTIONS.map((item) => <option key={item.key} value={item.key}>{ar ? item.ar : item.en}</option>)}
               </select>
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-300">{copy.serviceId}</label>
-              <input value={serviceId} onChange={(event) => setServiceId(event.target.value)} maxLength={160} placeholder="service_id" className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white placeholder:text-slate-600" disabled={!accessToken} />
+              <input value={serviceId} onChange={(event) => setServiceId(event.target.value)} maxLength={160} placeholder="service_id" className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white placeholder:text-slate-600" disabled={!isAuthenticated} />
             </div>
             <div>
               <label className="mb-1 block text-xs text-slate-300">{copy.periods}</label>
-              <input type="number" min={1} max={180} value={periods} onChange={(event) => setPeriods(Math.min(180, Math.max(1, Number(event.target.value) || 1)))} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!accessToken} />
+              <input type="number" min={1} max={180} value={periods} onChange={(event) => setPeriods(Math.min(180, Math.max(1, Number(event.target.value) || 1)))} className="w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white" disabled={!isAuthenticated} />
             </div>
             <p className="text-[11px] leading-5 text-amber-100/80">{copy.noCharge}</p>
-            <button type="submit" disabled={!accessToken || busy === 'subscription'} className="w-full rounded-lg border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-400/15 disabled:opacity-40">{busy === 'subscription' ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : copy.previewSave}</button>
+            <button type="submit" disabled={!isAuthenticated || busy === 'subscription'} className="w-full rounded-lg border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-100 hover:bg-amber-400/15 disabled:opacity-40">{busy === 'subscription' ? (ar ? 'جارٍ الحفظ…' : 'Saving…') : copy.previewSave}</button>
           </form>
           <div className="mt-4">
             <h4 className="mb-2 text-xs font-semibold text-white">{copy.previews}</h4>
@@ -822,7 +813,7 @@ export default function CloudAgentView({
               maxLength={56}
               placeholder="G…"
               className="mt-1 w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 font-mono text-xs text-white placeholder:text-slate-600"
-              disabled={!accessToken || busy === 'native-subscription'}
+              disabled={!isAuthenticated || busy === 'native-subscription'}
             />
           </label>
           <label className="block text-xs text-slate-300">
@@ -834,7 +825,7 @@ export default function CloudAgentView({
               value={nativePeriods}
               onChange={(event) => setNativePeriods(Math.min(25, Math.max(1, Number(event.target.value) || 1)))}
               className="mt-1 w-full rounded-lg border border-white/10 bg-[#11121b] px-3 py-2 text-xs text-white"
-              disabled={!accessToken || busy === 'native-subscription'}
+              disabled={!isAuthenticated || busy === 'native-subscription'}
             />
           </label>
         </div>
