@@ -64,3 +64,12 @@ The database migration was applied to the Development/Testnet project only. Main
 ## Explicit exclusions
 
 No Mainnet issuer, Mainnet migration, payment/receipt/subscription change, entitlement, wallet signing, outgoing transfer, A2U, x402 settlement, agent execution or PFO/PFOs ledger mutation is part of this pilot.
+
+
+## Session continuity, logout and abuse controls
+
+Existing encrypted App Studio and legacy OAuth host cookies are revalidated with Pi Platform before being migrated into the central Testnet session registry. When SSO is enabled, the host upgrades legacy cookies to the unified session cookie and binds them to a server-generated session ID. A revoked session ID cannot be re-registered.
+
+Global sign-out is fail-closed: the host must confirm canonical-session revocation, and the legacy OAuth cookie must also be cleared before the client removes its local session snapshot. A failed revocation is returned to the user as an error; the UI does not claim logout succeeded.
+
+Handoff issuance is serialized by locking the canonical session row and is limited to five codes per minute and ten codes per ten minutes per host session. Expired, consumed and revoked records are removed in bounded batches during authenticated handoff initiation.
