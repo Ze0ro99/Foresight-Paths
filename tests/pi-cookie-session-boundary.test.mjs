@@ -75,6 +75,8 @@ test('OAuth tokens are removed from the URL before server exchange and are not p
   const provider = await read('../components/PiSessionProvider.tsx');
   assert.match(dock, /window\.history\.replaceState\(null, '', window\.location\.pathname \+ window\.location\.search\)/);
   assert.match(dock, /params\.get\('state'\) !== expectedState/);
+  assert.match(dock, /fetch\('\/api\/pi\/session'/);
+  assert.match(dock, /hostSession\.user\?\.uid !== data\.user\.uid/);
   assert.match(dock, /body: JSON\.stringify\(\{ accessToken \}\)/);
   assert.doesNotMatch(provider, /accessToken:\s*string\s*\|\s*null|sessionStorage\.setItem/);
 });
