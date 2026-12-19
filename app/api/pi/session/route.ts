@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
+  PI_APP_SESSION_TTL_SECONDS,
+  sealPiAppStudioSession,
 } from '@/lib/pi-appstudio-session.mjs';
 import {
   PiAppStudioAuthError,
@@ -49,11 +52,14 @@ async function verifiedSessionResponse(
       throw new PiAppStudioAuthError('Pi session identity changed.', 401);
     }
 
-    if (isPiPortalSsoEnabled(process.env) && session.sessionId) {
-      let active = await isPiPortalSsoSessionActive(session.sessionId);
+    const ssoEnabled = isPiPortalSsoEnabled(process.env);
+    let sessionId = session.sessionId;
+    if (ssoEnabled) {
+      sessionId ||= randomUUID();
+      let active = await isPiPortalSsoSessionActive(sessionId);
       if (!active) {
         active = await registerPiPortalSsoSession({
-          sessionId: session.sessionId,
+          sessionId,
           uid: verified.uid,
           username: verified.username,
           walletAddress: verified.walletAddress ?? null,
@@ -70,12 +76,51 @@ async function verifiedSessionResponse(
       }
     }
 
-    return noStore(NextResponse.json({
+    const response = noStore(NextResponse.json({
       authenticated: true,
       method,
       user: verified,
       expiresAt: session.expiresAt,
     }));
+
+    if (ssoEnabled) {
+      // Upgrade legacy cookies to one canonical, centrally revocable host session.
+      const needsUpgrade = !session.sessionId || session.walletAddress !== verified.walletAddress;
+      const mustConsolidateOAuth = cookieName === PI_OAUTH_SESSION_COOKIE;
+      if (needsUpgrade) {
+        const remainingSeconds = Math.max(
+          1,
+          Math.min(PI_APP_SESSION_TTL_SECONDS, session.expiresAt - Math.floor(Date.now() / 1000)),
+        );
+        const encrypted = sealPiAppStudioSession({
+          sessionToken: session.sessionToken,
+          sessionId,
+          user: verified,
+        }, secret, Date.now(), remainingSeconds);
+        if (encrypted.length > 3800) {
+          throw new PiAppStudioAuthError('The unified Pi session is too large for a secure cookie.', 502);
+        }
+        response.cookies.set(PI_APP_SESSION_COOKIE, encrypted, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'none',
+          path: '/',
+          maxAge: remainingSeconds,
+        });
+      } else if (mustConsolidateOAuth) {
+        const remainingSeconds = Math.max(1, session.expiresAt - Math.floor(Date.now() / 1000));
+        response.cookies.set(PI_APP_SESSION_COOKIE, cookieValue, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'none',
+          path: '/',
+          maxAge: remainingSeconds,
+        });
+      }
+      if (mustConsolidateOAuth) clearCookie(response, PI_OAUTH_SESSION_COOKIE);
+    }
+
+    return response;
   } catch (error) {
     const status = error instanceof PiAppStudioAuthError ? error.status : 503;
     if (status === 400 || status === 401) {
