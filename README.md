@@ -64,3 +64,7 @@ Pi, Pi Network and the Pi logo are trademarks of the Pi Community Company.
 ## Economy naming
 
 The internal application economy uses PFO (singular) and PFOs (plural) only. There is no FPO blockchain asset or token issuance workflow. PFO/PFOs are internal units; live top-ups, transfers, rewards, and settlement remain disabled until separately reviewed and tested.
+
+## Pi Testnet x402 capability discovery
+
+The Testnet app exposes a read-only `GET /api/x402/pi-testnet` probe for the public x402 development facilitator's advertised network/scheme list. It is Testnet-environment gated, does not guess the Pi network identifier, and does not execute or settle payments. See [Pi Testnet x402 discovery](docs/PI_X402_TESTNET_DISCOVERY.md). Paid tool calls remain disabled pending Pi's reviewed scheme, explicit facilitator support and Pi Browser acceptance.
