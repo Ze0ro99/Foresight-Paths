@@ -72,7 +72,7 @@ test('Testnet SSO logout centrally revokes an OAuth cookie that has already been
 
 test('legacy OAuth sessions are migrated into centrally revocable unified host cookies', async () => {
   const route = await read('../app/api/pi/session/route.ts');
-  assert.match(route, /const sessionId = session\.sessionId \|\| randomUUID\(\)/);
+  assert.match(route, /sessionId \|\|= randomUUID\(\)/);
   assert.match(route, /registerPiPortalSsoSession/);
   assert.match(route, /sealPiAppStudioSession\(/);
   assert.match(route, /response\.cookies\.set\(PI_APP_SESSION_COOKIE/);
