@@ -276,7 +276,7 @@ Deno.serve(async (request: Request) => {
 
   const base = Deno.env.get("SUPABASE_URL")?.trim();
   const credential = getAdminCredential();
-  if (!base || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base) || !credential) {
+  if (!base || !isExpectedSupabaseProjectUrl(base, "mlrbbnjoczpfmbgewgrm.supabase.co") || !credential) {
     return json({ ok: false, error: "The source-ingestion service is not configured." }, 503);
   }
 
