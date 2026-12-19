@@ -9,7 +9,7 @@ import {
   isPiPortalSsoEnabled,
   isValidPortalSsoState,
 } from '@/lib/pi-portal-sso.mjs';
-import { callPiPortalSsoRpc } from '@/lib/pi-portal-sso-server';
+import { callPiPortalSsoRpc, prunePiPortalSsoExpired } from '@/lib/pi-portal-sso-server';
 import {
   openPiAppStudioSession,
   PI_APP_SESSION_COOKIE,
@@ -51,6 +51,9 @@ export async function POST(req: NextRequest) {
   if (!client || !isValidPortalSsoState(state)) {
     return noStore(NextResponse.json({ error: 'The Testnet SSO client or state is invalid.' }, { status: 400 }));
   }
+
+  // Best-effort bounded cleanup keeps expired opaque codes and portal sessions from accumulating.
+  try { await prunePiPortalSsoExpired(100); } catch { /* Authentication itself remains authoritative and fail-closed. */ }
 
   const sessionSecret = process.env.PI_APP_SESSION_SECRET;
   const encrypted = req.cookies.get(PI_APP_SESSION_COOKIE)?.value;
