@@ -184,5 +184,6 @@ test("Testnet workbench fails closed when its project URL or safety flags are mi
   assert.ok(environmentGuard >= 0 && environmentGuard < piVerification);
   assert.ok(adminClient > piVerification && actionDispatch > adminClient);
   assert.ok(handler.includes("TESTNET_ENVIRONMENT_MISCONFIGURED"));
-  assert.ok(handler.includes("if (testnetSimulation && !TESTNET_SIMULATION_ACTIONS.has(action))"));
+  assert.ok(handler.includes("if (!TESTNET_SIMULATION_ACTIONS.has(action))"));
+  assert.ok(!handler.includes("checkPremiumEntitlement"));
 });
