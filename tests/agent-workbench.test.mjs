@@ -163,3 +163,24 @@ test("Testnet enables only bounded read-only demo/prototype templates", () => {
     capability_level: "prototype", requires_external_credentials: true,
   }), false);
 });
+
+
+test("Testnet workbench fails closed when its project URL or safety flags are misconfigured", async () => {
+  const source = await (await import("node:fs/promises")).readFile(
+    new URL("../supabase/functions/agent-workbench/index.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /EXPECTED_TESTNET_SUPABASE_HOST = "mlrbbnjoczpfmbgewgrm\\.supabase\\.co"/);
+  assert.match(source, /url\\.protocol === "https:"/);
+  assert.match(source, /url\\.hostname\\.toLowerCase\\(\\) === EXPECTED_TESTNET_SUPABASE_HOST/);
+  assert.match(source, /PI_MAINNET_PAYMENTS_ENABLED.*!== "true"/);
+  const handler = source.slice(source.indexOf("Deno.serve"));
+  const environmentGuard = handler.indexOf("if (!isTestnetSimulationMode())");
+  const piVerification = handler.indexOf("verifyPiToken(tokenMatch[1].trim())");
+  const adminClient = handler.indexOf("getAdminClient()");
+  const actionDispatch = handler.indexOf("switch (action)");
+  assert.ok(environmentGuard >= 0 && environmentGuard < piVerification);
+  assert.ok(adminClient > piVerification && actionDispatch > adminClient);
+  assert.match(handler, /TESTNET_ENVIRONMENT_MISCONFIGURED/);
+  assert.match(handler, /if \\(testnetSimulation && !TESTNET_SIMULATION_ACTIONS\\.has\\(action\\)\\)/);
+});
