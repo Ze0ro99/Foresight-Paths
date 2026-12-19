@@ -138,6 +138,10 @@ export async function POST(req: NextRequest) {
   if (!secret || secret.length < 32) {
     return noStore(NextResponse.json({ error: 'App session encryption is not configured.' }, { status: 503 }));
   }
+  const previousSession = openPiAppStudioSession(
+    req.cookies.get(PI_APP_SESSION_COOKIE)?.value || '',
+    secret,
+  );
 
   let body: { accessToken?: unknown };
   try {
@@ -158,26 +162,51 @@ export async function POST(req: NextRequest) {
       throw new PiAppStudioAuthError('Pi Platform and App Studio returned different user identities.', 401);
     }
 
+    let sessionId = randomUUID();
+    let sessionExpiresAt = Math.floor(Date.now() / 1000) + PI_APP_SESSION_TTL_SECONDS;
+
+    if (isPiPortalSsoEnabled(process.env) && previousSession?.sessionId) {
+      let previousPiUser: { uid: string; username: string; walletAddress?: string } | null = null;
+      try {
+        previousPiUser = await verifyPiAccessToken(previousSession.sessionToken);
+      } catch (error) {
+        if (!(error instanceof PiAppStudioAuthError) || (error.status !== 400 && error.status !== 401)) {
+          // Do not switch identity while the current canonical session cannot be checked.
+          throw new PiAppStudioAuthError('The existing Pi session must be verified before switching accounts.', 503);
+        }
+      }
+
+      if (previousPiUser?.uid === platformUser.uid
+        && await isPiPortalSsoSessionActive(previousSession.sessionId)) {
+        // Re-authentication for the same Pioneer keeps the canonical SID and child portals.
+        sessionId = previousSession.sessionId;
+        sessionExpiresAt = previousSession.expiresAt;
+      } else {
+        // A different or no-longer-valid Pi identity must revoke old child portals first.
+        // A missing registry row is safe: its FK-linked child records cannot remain.
+        await revokePiPortalSsoSession(previousSession.sessionId);
+      }
+    }
+
     const verified = {
       sessionToken: appStudioSession.sessionToken,
-      sessionId: randomUUID(),
+      sessionId,
       user: platformUser,
     };
     if (isPiPortalSsoEnabled(process.env)) {
-      const expiresAt = new Date(Date.now() + PI_APP_SESSION_TTL_SECONDS * 1000).toISOString();
-      const registered = await callPiPortalSsoRpc('pi_portal_sso_register_session', {
-        p_session_id: verified.sessionId,
-        p_pi_uid: verified.user.uid,
-        p_username: verified.user.username,
-        p_wallet_address: verified.user.walletAddress ?? null,
-        p_network: 'testnet',
-        p_expires_at: expiresAt,
+      const registered = await registerPiPortalSsoSession({
+        sessionId: verified.sessionId,
+        uid: verified.user.uid,
+        username: verified.user.username,
+        walletAddress: verified.user.walletAddress ?? null,
+        expiresAt: sessionExpiresAt,
       });
-      if (registered !== true) {
+      if (!registered) {
         return noStore(NextResponse.json({ error: 'The central Testnet Pi session registry is unavailable.' }, { status: 503 }));
       }
     }
-    const encryptedSession = sealPiAppStudioSession(verified, secret);
+    const remainingTtl = Math.max(1, sessionExpiresAt - Math.floor(Date.now() / 1000));
+    const encryptedSession = sealPiAppStudioSession(verified, secret, Date.now(), remainingTtl);
     if (encryptedSession.length > 3800) {
       return noStore(NextResponse.json({ error: 'App Studio session is too large for a secure browser cookie.' }, { status: 502 }));
     }
