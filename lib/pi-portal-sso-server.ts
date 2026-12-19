@@ -12,6 +12,7 @@ const ALLOWED_RPCS = new Set([
   'pi_portal_sso_introspect_portal_session',
   'pi_portal_sso_revoke_portal_session',
   'pi_portal_sso_revoke_session',
+  'pi_portal_sso_is_session_active',
 ]);
 
 export async function callPiPortalSsoRpc(name: string, body: Record<string, unknown>) {
@@ -36,4 +37,21 @@ export async function callPiPortalSsoRpc(name: string, body: Record<string, unkn
   });
   if (!response.ok) throw new Error('Portal SSO database operation failed.');
   return response.json();
+}
+
+
+export async function isPiPortalSsoSessionActive(sessionId: string) {
+  const result = await callPiPortalSsoRpc('pi_portal_sso_is_session_active', {
+    p_session_id: sessionId,
+    p_network: 'testnet',
+  });
+  return result === true;
+}
+
+export async function revokePiPortalSsoSession(sessionId: string) {
+  const result = await callPiPortalSsoRpc('pi_portal_sso_revoke_session', {
+    p_session_id: sessionId,
+    p_network: 'testnet',
+  });
+  return result === true;
 }
