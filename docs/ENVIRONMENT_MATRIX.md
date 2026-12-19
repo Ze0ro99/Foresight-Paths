@@ -48,20 +48,20 @@ Branch-specific Preview overrides exist for older work branches. In particular, 
 
 ## 4. Secret names and session configuration
 
-Only names and target scopes were inspected; values were not decrypted.
+Only names and target scopes were inspected; values were not decrypted. The Vercel environment response was truncated after 101 rows (26 omitted). A separate attempt to create a Production duplicate was rejected with `ENV_CONFLICT` for `PI_APP_SESSION_SECRET` on the unbranched Production target. This confirms an existing Production-target variable; no upsert/edit was performed and no value was read.
 
 | Variable | Observed target scope | Status |
 |---|---|---|
-| `PI_APP_SESSION_SECRET` | Preview, Development | **No Production entry observed** |
+| `PI_APP_SESSION_SECRET` | Production, Preview, Development | Production presence confirmed by Vercel duplicate-variable conflict; exact production row details were not returned in truncated listing |
 | `SUPABASE_SECRET_KEY` | Production, Preview, Development | Present as sensitive |
 | `SUPABASE_SERVICE_ROLE_KEY` | Production, Preview, Development | Present as sensitive |
 | `PI_API_KEY` | Production, Preview, Development and older branch Preview overrides | Present as sensitive |
 | `GEMINI_API_KEY` | Production, Preview, Development and older branch Preview overrides | Present as sensitive |
-| `PI_PORTAL_SSO_ENABLED` | No entry observed in the inspected listing | Not verified / not configured in evidence |
-| `PI_PORTAL_SSO_SIGNING_PRIVATE_KEY` | No entry observed in the inspected listing | Not verified / not configured in evidence |
-| `PI_PORTAL_SSO_PFO_WALLET_CLIENT_SECRET` | No entry observed in the inspected listing | Not verified / not configured in evidence |
+| `PI_PORTAL_SSO_ENABLED` | Not visible in the returned rows | Unverified; listing truncated |
+| `PI_PORTAL_SSO_SIGNING_PRIVATE_KEY` | Not visible in the returned rows | Unverified; listing truncated |
+| `PI_PORTAL_SSO_PFO_WALLET_CLIENT_SECRET` | Not visible in the returned rows | Unverified; listing truncated |
 
-**Release blocker:** `app/api/pi/auth` and `app/api/pi/session` require `PI_APP_SESSION_SECRET` to create and read the canonical encrypted HttpOnly host session. The currently inspected Vercel Production environment did not contain this variable. Until the owner provisions a strong Testnet-only Production value through the secure Vercel settings workflow and the exact Production deployment is re-tested, Testnet Production Pi-session authentication is **not accepted**. Do not copy a Mainnet secret, print a secret, or move session state between networks.
+**Acceptance gate:** `app/api/pi/auth` and `app/api/pi/session` require `PI_APP_SESSION_SECRET` to create and read the canonical encrypted HttpOnly host session. The Production-target variable exists (a duplicate create was rejected), correcting the earlier incomplete conclusion from the truncated listing. Its exact record metadata/value were not inspected. Production Pi-session authentication is still **not accepted** until a real Pi Browser sign-in, cookie hydration, reauthentication, logout/revocation and failure-path test succeeds on the current deployment. Do not create a duplicate, replace the existing value, copy a Mainnet secret, or move session state between networks.
 
 The SSO pilot additionally requires its own owner-controlled Testnet-only key/client configuration. A code path or database migration alone does not prove SSO is enabled or deployed.
 
@@ -89,7 +89,7 @@ Because the functions have platform JWT verification disabled, their custom Pi i
 
 ## 7. Acceptance gates still open
 
-1. Provision and verify the missing Testnet Vercel Production `PI_APP_SESSION_SECRET` without exposing it.
+1. Verify the existing Testnet Vercel Production `PI_APP_SESSION_SECRET` through a non-decrypting record query if available, then validate canonical session behavior in Pi Browser without exposing or replacing the value.
 2. Confirm whether the Testnet SSO feature flag and signing/client credentials should be enabled; validate exact origin, callback, audience, network, key rotation and session revocation before enabling.
 3. Obtain a READY Vercel Preview built from the exact current PR #65 head.
 4. Complete real Pi Browser Testnet sign-in, reload/hydration, same-user reauthentication, account switch, invalid-token rejection, logout/revocation, host outage, origin mismatch, cross-user marketplace ownership and duplicate-vote tests.
