@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID, verify as cryptoVerify } from 'node:crypto';
 import {
   PI_PORTAL_SSO_ISSUER,
   PI_PORTAL_SSO_CLIENTS,
@@ -85,6 +85,23 @@ test('Ed25519 assertion is signed for the exact Testnet portal audience', () => 
     privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }),
     now,
   });
+  const [encodedHeader, encodedPayload, encodedSignature] = token.split('.');
+  const header = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'));
+  const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8'));
+  const signature = Buffer.from(encodedSignature, 'base64url');
+  assert.equal(header.alg, 'EdDSA');
+  assert.equal(header.typ, 'JWT');
+  assert.equal(header.kid, 'pi-testnet-portal-sso-1');
+  assert.equal(payload.iss, PI_PORTAL_SSO_ISSUER);
+  assert.equal(payload.aud, client.clientId);
+  assert.equal(payload.network, 'testnet');
+  assert.equal(payload.exp - payload.iat, 60);
+  assert.match(payload.psid, /^[0-9a-f-]{36}$/i);
+  assert.equal(payload.wallet_address, walletAddress);
+  assert.deepEqual(payload.scope, ['username', 'wallet_address']);
+  assert.equal(signature.length, 64);
+  assert.equal(cryptoVerify(null, Buffer.from(encodedHeader + '.' + encodedPayload), publicKey, signature), true);
+
   const verified = verifyPiPortalSsoAssertion(token, {
     publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }),
     expectedClientId: client.clientId,
