@@ -1,0 +1,39 @@
+import {
+  getSupabaseServerHeaders,
+  getSupabaseServerKey,
+  getSupabaseServerKeyKind,
+  getSupabaseServerUrl,
+} from '@/lib/supabase-server-headers.mjs';
+
+const ALLOWED_RPCS = new Set([
+  'pi_portal_sso_register_session',
+  'pi_portal_sso_issue_handoff',
+  'pi_portal_sso_redeem_handoff',
+  'pi_portal_sso_introspect_portal_session',
+  'pi_portal_sso_revoke_portal_session',
+  'pi_portal_sso_revoke_session',
+]);
+
+export async function callPiPortalSsoRpc(name: string, body: Record<string, unknown>) {
+  if (!ALLOWED_RPCS.has(name)) throw new Error('Unsupported portal SSO database operation.');
+  const url = getSupabaseServerUrl();
+  const key = getSupabaseServerKey();
+  const keyKind = getSupabaseServerKeyKind(key);
+  if (!url || (keyKind !== 'secret_key' && keyKind !== 'legacy_service_role_jwt')) {
+    throw new Error('Portal SSO private database access is not configured.');
+  }
+
+  const response = await fetch(url + '/rest/v1/rpc/' + name, {
+    method: 'POST',
+    headers: {
+      ...getSupabaseServerHeaders(key),
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw new Error('Portal SSO database operation failed.');
+  return response.json();
+}
