@@ -176,6 +176,8 @@ test("Testnet workbench fails closed when its project URL or safety flags are mi
   assert.ok(source.includes('url.protocol === "https:"'));
   assert.ok(source.includes("url.hostname.toLowerCase() === EXPECTED_TESTNET_SUPABASE_HOST"));
   assert.ok(source.includes('PI_MAINNET_PAYMENTS_ENABLED") !== "true"'));
+  assert.ok(source.includes('PI_APP_WALLET_ADDRESS'));
+  assert.match(source, /!Deno\.env\.get\("PI_APP_WALLET_ADDRESS"\)\?\.trim\(\)/);
   const handler = source.slice(source.indexOf("Deno.serve"));
   const environmentGuard = handler.indexOf("if (!isTestnetSimulationMode())");
   const piVerification = handler.indexOf("verifyPiToken(tokenMatch[1].trim())");
