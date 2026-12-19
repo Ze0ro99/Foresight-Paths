@@ -7,12 +7,11 @@ import {
 } from '@/lib/marketplace-catalog.mjs';
 import { isValidIdempotencyKey, parsePiStroopsSafe, routeTransactionByPrice } from '@/lib/fee-router.mjs';
 import {
-  extractBearerToken,
   fetchLiveHorizonBaseFee,
   getV1RuntimeStore,
   supabaseServiceRest,
-  verifyPiBearerIdentity,
 } from '@/lib/server-v1-helpers';
+import { getVerifiedPiCookieSession, isSameOriginRequest } from '@/lib/pi-cookie-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -223,15 +222,20 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Developer mutations require Pi Bearer verification (or explicit idempotency key)
-  const token = extractBearerToken(req.headers.get('authorization'));
-  const user = await verifyPiBearerIdentity(token);
-  if (!user) {
+  if (action !== 'register_asset' && action !== 'update_visibility') {
+    return NextResponse.json({ error: 'Unsupported marketplace action.' }, { status: 400 });
+  }
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: 'Same-origin requests are required.' }, { status: 403 });
+  }
+  const auth = await getVerifiedPiCookieSession(req);
+  if (!auth.ok) {
     return NextResponse.json(
-      { error: 'Verified Pi Bearer authentication is required to register or change marketplace asset visibility.' },
-      { status: 401 }
+      { error: auth.status === 503 ? 'Pi session verification is temporarily unavailable.' : 'A verified Pi host session is required to change marketplace assets.' },
+      { status: auth.status },
     );
   }
+  const user = auth.session;
 
   if (action === 'register_asset') {
     if (!body.title || body.title.trim().length < 3 || body.title.trim().length > 200) {
@@ -303,18 +307,40 @@ export async function POST(req: NextRequest) {
     if (body.idempotencyKey && !isValidIdempotencyKey(body.idempotencyKey)) {
       return NextResponse.json({ error: 'Invalid idempotencyKey.' }, { status: 400 });
     }
+    const store = getV1RuntimeStore();
+    const runtimeAsset = store.developerAssets.find((asset) => asset.slug === body.slug);
+    const dbRead = await supabaseServiceRest<Array<{ slug: string; creator_uid: string }>>(
+      `marketplace_assets?select=slug,creator_uid&slug=eq.${encodeURIComponent(body.slug)}&limit=1`
+    );
+    if (!dbRead.ok && !runtimeAsset) {
+      return NextResponse.json({ error: 'Marketplace ownership could not be verified. No change was made.' }, { status: 503 });
+    }
+    const creatorUid = dbRead.ok
+      ? dbRead.data?.[0]?.creator_uid ?? (typeof runtimeAsset?.creator_uid === 'string' ? runtimeAsset.creator_uid : null)
+      : typeof runtimeAsset?.creator_uid === 'string' ? runtimeAsset.creator_uid : null;
+    if (!creatorUid) {
+      return NextResponse.json({ error: 'Marketplace asset was not found.' }, { status: 404 });
+    }
+    const expectedCreator = user.username ? `@${user.username}` : user.uid;
+    if (creatorUid !== expectedCreator && creatorUid !== user.uid) {
+      // Do not reveal whether another Pioneer owns the requested slug.
+      return NextResponse.json({ error: 'Marketplace asset was not found.' }, { status: 404 });
+    }
+
     const dbPatch = await supabaseServiceRest(
-      `marketplace_assets?slug=eq.${encodeURIComponent(body.slug)}`,
+      `marketplace_assets?slug=eq.${encodeURIComponent(body.slug)}&creator_uid=eq.${encodeURIComponent(creatorUid)}`,
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({ visibility: body.visibility }),
       }
     );
-    const store = getV1RuntimeStore();
-    store.developerAssets = store.developerAssets.map((a) =>
-      a.slug === body.slug ? { ...a, visibility: body.visibility } : a
-    );
+    if (!dbPatch.ok && !runtimeAsset) {
+      return NextResponse.json({ error: 'Marketplace storage is temporarily unavailable. No change was made.' }, { status: 503 });
+    }
+    if (runtimeAsset && runtimeAsset.creator_uid === creatorUid) {
+      runtimeAsset.visibility = body.visibility;
+    }
     return NextResponse.json({
       updated: true,
       slug: body.slug,
@@ -323,5 +349,4 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ error: 'Unsupported marketplace action.' }, { status: 400 });
 }
