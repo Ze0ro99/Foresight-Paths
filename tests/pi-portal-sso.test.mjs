@@ -13,6 +13,8 @@ import {
   createPortalSsoCode,
   hashPortalSsoValue,
   constantTimeSecretMatch,
+  isValidPiSessionId,
+  isValidPiWalletAddress,
   signPiPortalSsoAssertion,
   verifyPiPortalSsoAssertion,
 } from '../lib/pi-portal-sso.mjs';
@@ -98,6 +100,12 @@ test('Ed25519 assertion is signed for the exact Testnet portal audience', () => 
   assert.equal(payload.exp - payload.iat, 60);
   assert.match(payload.psid, /^[0-9a-f-]{36}$/i);
   assert.equal(payload.wallet_address, walletAddress);
+  assert.equal(isValidPiSessionId(payload.psid), true);
+  assert.equal(isValidPiSessionId(payload.jti), true);
+  assert.equal(isValidPiWalletAddress(payload.wallet_address), true);
+  assert.equal(typeof payload.sub === 'string' && payload.sub.trim().length > 0 && payload.sub.length <= 256, true);
+  assert.equal(typeof payload.username === 'string' && payload.username.trim().length > 0 && payload.username.length <= 64, true);
+  assert.equal(typeof payload.scope === 'object' && Array.isArray(payload.scope), true);
   assert.deepEqual(payload.scope, ['username', 'wallet_address']);
   assert.equal(signature.length, 64);
   const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' });
