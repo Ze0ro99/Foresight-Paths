@@ -38,6 +38,7 @@ export async function GET() {
     status: 'read_only_discovery',
     paidExecution: 'disabled',
     settlement: 'not_implemented',
+    piTestnetCapabilityDiscovery: '/api/x402/pi-testnet',
     tools: MCP_TOOLS,
     note:
       'Tool discovery is available, but paid tool execution and x402 settlement remain disabled until a trusted facilitator and server-side payment verification are implemented.',
