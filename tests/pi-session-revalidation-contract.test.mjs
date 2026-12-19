@@ -51,3 +51,30 @@ test('session revalidation does not change payment scope or financial endpoints'
   assert.match(auth, /body\.accessToken/);
   assert.doesNotMatch(auth, /body\.uid|body\.username|payment_approve|payment_complete/);
 });
+
+
+test('global Pi sign-out is not reported locally until host and legacy OAuth cookies are revoked', async () => {
+  const provider = await read('../components/PiSessionProvider.tsx');
+  assert.match(provider, /authResult\?\.globalLogout === false/);
+  assert.match(provider, /if \(!authResponse\.ok \|\| authResult\?\.globalLogout === false\)/);
+  assert.match(provider, /if \(!oauthResponse\.ok\)/);
+  assert.match(provider, /catch \(err\)[\s\S]*setError/);
+  assert.ok(provider.indexOf('if (!oauthResponse.ok)') < provider.indexOf('clearSession();'));
+});
+
+test('Testnet SSO logout centrally revokes an OAuth cookie that has already been migrated', async () => {
+  const route = await read('../app/api/pi/oauth-auth/route.ts');
+  assert.match(route, /isPiPortalSsoEnabled\(process\.env\)/);
+  assert.match(route, /revokePiPortalSsoSession\(session\.sessionId\)/);
+  assert.match(route, /globalLogout: false/);
+  assert.ok(route.indexOf('revokePiPortalSsoSession') < route.indexOf("response.cookies.set(PI_OAUTH_SESSION_COOKIE, '',"));
+});
+
+test('legacy OAuth sessions are migrated into centrally revocable unified host cookies', async () => {
+  const route = await read('../app/api/pi/session/route.ts');
+  assert.match(route, /const sessionId = session\.sessionId \|\| randomUUID\(\)/);
+  assert.match(route, /registerPiPortalSsoSession/);
+  assert.match(route, /sealPiAppStudioSession\(/);
+  assert.match(route, /response\.cookies\.set\(PI_APP_SESSION_COOKIE/);
+  assert.match(route, /clearCookie\(response, PI_OAUTH_SESSION_COOKIE\)/);
+});
