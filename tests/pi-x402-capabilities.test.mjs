@@ -87,6 +87,22 @@ test('only an exact network + scheme + version match is accepted as advertised c
   assert.equal(wrongScheme.facilitatorAdvertisesExactPiScheme, false);
 });
 
+test('version 1 uses its supported network identifier format without assuming CAIP-2', () => {
+  const result = resolvePiTestnetX402Readiness({
+    env: {
+      ...testnetEnv,
+      PI_X402_TESTNET_NETWORK_ID: 'pi-testnet-demo',
+      PI_X402_TESTNET_SCHEME: 'pi-exact-demo',
+      PI_X402_TESTNET_VERSION: '1',
+    },
+    supportedKinds: [{ x402Version: 1, scheme: 'pi-exact-demo', network: 'pi-testnet-demo' }],
+    facilitatorReachable: true,
+  });
+  assert.equal(result.facilitatorAdvertisesExactPiScheme, true);
+  assert.equal(result.paymentExecutionEnabled, false);
+  assert.equal(result.status, 'scheme_advertised_payment_flow_not_implemented');
+});
+
 test('invalid or unsupported scheme configuration fails closed', () => {
   const result = resolvePiTestnetX402Readiness({
     env: { ...testnetEnv, PI_X402_TESTNET_NETWORK_ID: 'stellar:testnet', PI_X402_TESTNET_SCHEME: 'scheme with spaces', PI_X402_TESTNET_VERSION: '9' },
