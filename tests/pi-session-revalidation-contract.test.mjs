@@ -105,3 +105,22 @@ test('a revoked or expired prior SID is not re-used for a fresh Pi login', async
   assert.match(route, /await revokePiPortalSsoSession\(previousSession\.sessionId\)/);
   assert.match(route, /let sessionId = randomUUID\(\)/);
 });
+
+
+test('a Pi-rejected canonical host cookie revokes its child portal sessions before clearing', async () => {
+  const route = await read('../app/api/pi/auth/route.ts');
+  assert.match(route, /isPiPortalSsoEnabled\(process\.env\) && session\.sessionId/);
+  assert.match(route, /await revokePiPortalSsoSession\(session\.sessionId\)/);
+  assert.match(route, /central portal revocation is temporarily unavailable/);
+  assert.ok(route.indexOf('await revokePiPortalSsoSession(session.sessionId)')
+    < route.indexOf('return clearSessionCookie', route.indexOf('await revokePiPortalSsoSession(session.sessionId)')));
+});
+
+test('legacy App Studio and OAuth session reads also revoke centrally when Pi rejects the token', async () => {
+  const route = await read('../app/api/pi/session/route.ts');
+  assert.match(route, /isPiPortalSsoEnabled\(process\.env\) && session\.sessionId/);
+  assert.match(route, /await revokePiPortalSsoSession\(session\.sessionId\)/);
+  assert.match(route, /central portal revocation is temporarily unavailable/);
+  assert.ok(route.indexOf('await revokePiPortalSsoSession(session.sessionId)')
+    < route.indexOf('return clearCookie', route.indexOf('await revokePiPortalSsoSession(session.sessionId)')));
+});
