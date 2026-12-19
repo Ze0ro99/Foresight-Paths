@@ -14,7 +14,6 @@ import {
   hashPortalSsoValue,
   constantTimeSecretMatch,
   isValidPiSessionId,
-  isValidPiWalletAddress,
   signPiPortalSsoAssertion,
   verifyPiPortalSsoAssertion,
 } from '../lib/pi-portal-sso.mjs';
