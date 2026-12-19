@@ -11,7 +11,7 @@ import {
   verifyPiAccessToken,
 } from '@/lib/pi-appstudio-auth.mjs';
 import { isPiPortalSsoEnabled } from '@/lib/pi-portal-sso.mjs';
-import { isPiPortalSsoSessionActive, registerPiPortalSsoSession } from '@/lib/pi-portal-sso-server';
+import { isPiPortalSsoSessionActive, registerPiPortalSsoSession, revokePiPortalSsoSession } from '@/lib/pi-portal-sso-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
