@@ -32,5 +32,5 @@ test('Community moderator helpers cannot be invoked by anonymous callers', () =>
 });
 
 test('permission hardening does not mutate data or enable financial actions', () => {
-  assert.doesNotMatch(migration, /drop table|truncate|delete from|update public\\.|insert into|enable.*payment|enable.*payout/i);
+  assert.doesNotMatch(migration, /drop table|truncate|delete\\s+from|update\\s+public|insert\\s+into|enable.*payment|enable.*payout/i);
 });
