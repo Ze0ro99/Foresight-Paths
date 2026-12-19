@@ -142,7 +142,7 @@ function StatusLine({ ok, label }: { ok: boolean; label: string }) {
 
 export default function LinkScannerPanel({ locale }: { locale: AppLocale }) {
   const ar = locale === 'ar';
-  const { user, accessToken, sdkReady, sdkError, busy: globalBusy, signInWithPiBrowser } = usePiSession();
+  const { user, sdkReady, sdkError, busy: globalBusy, signInWithPiBrowser } = usePiSession();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -165,14 +165,15 @@ export default function LinkScannerPanel({ locale }: { locale: AppLocale }) {
 
   const inspect = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!accessToken || !url.trim()) return;
+    if (!user || !url.trim()) return;
     setBusy(true);
     setMessage('');
     setReport(null);
     try {
       const response = await fetch('/api/links/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: url.trim() }),
       });
       const payload = await response.json();
@@ -270,7 +271,7 @@ export default function LinkScannerPanel({ locale }: { locale: AppLocale }) {
         </div>
         <button
           type="submit"
-          disabled={!accessToken || busy || !url.trim()}
+          disabled={!user || busy || !url.trim()}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ScanSearch className="h-4 w-4" aria-hidden="true" />}
