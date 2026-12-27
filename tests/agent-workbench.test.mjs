@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import { buildAgentRunSummary, isTestnetReadOnlyAgentTemplate } from "../supabase/functions/agent-workbench/workbench.mjs";
 
 const observedAt = "2026-11-25T14:30:00.000Z";
@@ -162,4 +163,14 @@ test("Testnet enables only bounded read-only demo/prototype templates", () => {
     testnet_enabled: true, mainnet_enabled: false,
     capability_level: "prototype", requires_external_credentials: true,
   }), false);
+});
+
+
+test("Testnet Edge Workbench refuses Mainnet Supabase and payment configuration", async () => {
+  const source = await readFile(new URL("../supabase/functions/agent-workbench/index.ts", import.meta.url), "utf8");
+  assert.match(source, /projectUrl\.protocol === "https:"/);
+  assert.match(source, /projectUrl\.hostname\.toLowerCase\(\) === "mlrbbnjoczpfmbgewgrm\.supabase\.co"/);
+  assert.match(source, /PI_MAINNET_PAYMENTS_ENABLED/);
+  assert.match(source, /PI_MAINNET_PAYMENTS_APPROVED/);
+  assert.match(source, /mainnetWalletAddress\.trim\(\)\.length === 0/);
 });

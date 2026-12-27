@@ -7,6 +7,7 @@ import {
   resolveSupabaseServiceKey,
   resolveSupabaseUrl,
 } from '../lib/supabase-config.mjs';
+import { isTestnetSupabaseUrl, TESTNET_SUPABASE_URL } from '../lib/supabase-project-policy.mjs';
 import { getPiGatewayReadiness } from '../lib/pi-readiness.mjs';
 
 function makeSyntheticSupabaseJwt(ref) {
@@ -17,16 +18,16 @@ function makeSyntheticSupabaseJwt(ref) {
 
 test('resolveSupabaseUrl prefers explicit HTTPS URL and trims trailing slashes', () => {
   const url = resolveSupabaseUrl({
-    NEXT_PUBLIC_SUPABASE_URL: 'https://customproject.supabase.co///',
-    SUPABASE_SERVICE_ROLE_KEY: makeSyntheticSupabaseJwt('ignoredprojectref'),
+    NEXT_PUBLIC_SUPABASE_URL: 'https://mlrbbnjoczpfmbgewgrm.supabase.co///',
+    SUPABASE_SERVICE_ROLE_KEY: makeSyntheticSupabaseJwt('mlrbbnjoczpfmbgewgrm'),
   });
-  assert.equal(url, 'https://customproject.supabase.co');
+  assert.equal(url, 'https://mlrbbnjoczpfmbgewgrm.supabase.co');
 });
 
 test('resolveSupabaseUrl derives URL from synthetic Supabase JWT payload when URL env is omitted', () => {
-  const token = makeSyntheticSupabaseJwt('abcdefghij12345');
-  assert.equal(deriveSupabaseUrlFromJwt(token), 'https://abcdefghij12345.supabase.co');
-  assert.equal(resolveSupabaseUrl({ SUPABASE_SERVICE_ROLE_KEY: token }), 'https://abcdefghij12345.supabase.co');
+  const token = makeSyntheticSupabaseJwt('mlrbbnjoczpfmbgewgrm');
+  assert.equal(deriveSupabaseUrlFromJwt(token), 'https://mlrbbnjoczpfmbgewgrm.supabase.co');
+  assert.equal(resolveSupabaseUrl({ SUPABASE_SERVICE_ROLE_KEY: token }), 'https://mlrbbnjoczpfmbgewgrm.supabase.co');
 });
 
 test('resolveSupabaseUrl falls back to foresight-paths-dev URL for opaque non-JWT Supabase keys', () => {
@@ -84,4 +85,33 @@ test('getPiGatewayReadiness requires explicit Supabase URL and PI_NETWORK=Pi Tes
   assert.equal(ready.ledgerConfigured, true);
   assert.equal(ready.paymentEnabled, true);
   assert.equal(ready.status, 'testnet_payment_release_enabled');
+});
+
+
+test('Testnet project policy accepts only the canonical HTTPS Development project', () => {
+  assert.equal(isTestnetSupabaseUrl(TESTNET_SUPABASE_URL), true);
+  assert.equal(isTestnetSupabaseUrl(`${TESTNET_SUPABASE_URL}///`), true);
+  for (const value of [
+    'https://zbnhrfndkonltgvwsiev.supabase.co',
+    'https://customproject.supabase.co',
+    'http://mlrbbnjoczpfmbgewgrm.supabase.co',
+    'https://user:password@mlrbbnjoczpfmbgewgrm.supabase.co',
+    'https://mlrbbnjoczpfmbgewgrm.supabase.co:8443',
+    'https://mlrbbnjoczpfmbgewgrm.supabase.co/rest/v1',
+    'https://mlrbbnjoczpfmbgewgrm.supabase.co?redirect=elsewhere',
+  ]) assert.equal(isTestnetSupabaseUrl(value), false, value);
+});
+
+test('Testnet URL resolver rejects Mainnet, arbitrary and conflicting project settings', () => {
+  assert.equal(resolveSupabaseUrl({
+    NEXT_PUBLIC_SUPABASE_URL: 'https://zbnhrfndkonltgvwsiev.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_opaque_example_key',
+  }), undefined);
+  assert.equal(resolveSupabaseUrl({
+    NEXT_PUBLIC_SUPABASE_URL: TESTNET_SUPABASE_URL,
+    SUPABASE_URL: 'https://zbnhrfndkonltgvwsiev.supabase.co',
+  }), undefined);
+  assert.equal(resolveSupabaseUrl({
+    SUPABASE_SERVICE_ROLE_KEY: makeSyntheticSupabaseJwt('zbnhrfndkonltgvwsiev'),
+  }), undefined);
 });

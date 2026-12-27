@@ -61,20 +61,32 @@ async function verifyPiToken(token: string) {
 }
 
 function isTestnetSimulationMode() {
-  let projectHost = "";
+  let projectUrl: URL;
   try {
-    projectHost = new URL(Deno.env.get("SUPABASE_URL") || "").hostname.toLowerCase();
+    projectUrl = new URL(Deno.env.get("SUPABASE_URL") || "");
   } catch {
     return false;
   }
+  const validProjectUrl = projectUrl.protocol === "https:"
+    && projectUrl.hostname.toLowerCase() === "mlrbbnjoczpfmbgewgrm.supabase.co"
+    && !projectUrl.username
+    && !projectUrl.password
+    && !projectUrl.port
+    && projectUrl.pathname.replaceAll("/", "") === ""
+    && !projectUrl.search
+    && !projectUrl.hash;
+  if (!validProjectUrl) return false;
+
   const piNetwork = Deno.env.get("PI_NETWORK");
-  return projectHost === "mlrbbnjoczpfmbgewgrm.supabase.co"
-    && piNetwork === "Pi Testnet"
+  const mainnetWalletAddress = Deno.env.get("PI_APP_WALLET_ADDRESS") || "";
+  return piNetwork === "Pi Testnet"
     && Deno.env.get("PI_DIRECT_TESTNET_ENABLED") === "true"
     && Deno.env.get("PI_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PI_PAYMENT_INTENT_LEDGER_READY") !== "true"
     && Deno.env.get("PI_ENTITLEMENT_LEDGER_ENABLED") !== "true"
+    && Deno.env.get("PI_MAINNET_PAYMENTS_ENABLED") !== "true"
     && Deno.env.get("PI_MAINNET_PAYMENTS_APPROVED") !== "true"
+    && mainnetWalletAddress.trim().length === 0
     && Deno.env.get("PFO_MARKETPLACE_SETTLEMENT_ENABLED") !== "true";
 }
 
