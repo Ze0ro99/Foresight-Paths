@@ -1,11 +1,11 @@
 # Pi Portal Single Sign-On (SSO) Protocol
 
-Status: **Proposed contract — not implemented or enabled**  
+Status: **Host-side Testnet implementation present and gated; cross-portal rollout not enabled or accepted**  
 Owner: Foresight Paths platform host  
-First rollout target: isolated Testnet host + PFO Wallet Testnet preview  
-Last reviewed: 2026-12-17
+First rollout target: isolated Testnet host + PFO Wallet Testnet portal  
+Last reviewed: 2026-12-27
 
-This document defines the security contract for a single verified Pi login that can be reused across separately deployed Foresight Paths portals. It is a design and implementation gate, not evidence of a live SSO deployment.
+This document defines the security contract for a single verified Pi login that can be reused across separately deployed Foresight Paths portals. The Testnet host currently contains the Pi-authenticated start, one-time redeem, introspection, revocation and browser authorization routes, plus private Testnet-only SSO database migrations applied to the shared Dev project. This is implementation evidence, not evidence of a live cross-portal SSO deployment. The PFO Wallet consumer remains open PR #8 in `Ze0ro99/PFO-wallet`; its exact-head CI and Vercel release are still being validated. Neither the host nor wallet Vercel project currently has the required `PI_PORTAL_SSO_*` feature flag/client/signing/session variables. Keep SSO disabled until per-portal credentials are provisioned, the wallet portal is deployed, and Pi Browser popup, replay, central introspection, account-switch and logout acceptance passes.
 
 ## 1. Security objectives
 
