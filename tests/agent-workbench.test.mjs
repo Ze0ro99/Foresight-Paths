@@ -174,3 +174,22 @@ test("Testnet Edge Workbench refuses Mainnet Supabase and payment configuration"
   assert.match(source, /PI_MAINNET_PAYMENTS_APPROVED/);
   assert.match(source, /mainnetWalletAddress\.trim\(\)\.length === 0/);
 });
+
+
+test("Testnet workbench denies misconfigured environments before Pi identity or database access", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../supabase/functions/agent-workbench/index.ts", import.meta.url),
+    "utf8",
+  );
+  const handler = source.slice(source.indexOf("Deno.serve"));
+  const guard = handler.indexOf("if (!isTestnetSimulationMode())");
+  const piVerification = handler.indexOf("verifyPiToken(tokenMatch[1].trim())");
+  const adminClient = handler.indexOf("getAdminClient()");
+  const dispatch = handler.indexOf("switch (action)");
+  assert.ok(guard >= 0 && guard < piVerification);
+  assert.ok(guard < adminClient && adminClient < dispatch);
+  assert.match(handler, /TESTNET_ENVIRONMENT_MISCONFIGURED/);
+  assert.match(handler, /if \(!TESTNET_SIMULATION_ACTIONS\.has\(action\)\)/);
+  assert.doesNotMatch(handler, /checkPremiumEntitlement|resolvePremiumEntitlement/);
+});
