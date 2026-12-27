@@ -1,0 +1,71 @@
+name: Delete merged Testnet PR branches
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: delete-merged-testnet-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  delete-merged-head:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete only the unchanged merged head branch
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const fullName = `${owner}/${repo}`;
+
+            if (!pr.head.repo || pr.head.repo.full_name !== fullName) {
+              core.info("Head belongs to a fork; nothing to delete.");
+              return;
+            }
+            if (!pr.head.ref || pr.head.ref === context.payload.repository.default_branch) {
+              core.info("Default branch or missing ref; nothing to delete.");
+              return;
+            }
+
+            let current;
+            try {
+              ({ data: current } = await github.rest.repos.getBranch({
+                owner, repo, branch: pr.head.ref,
+              }));
+            } catch (error) {
+              if (error.status === 404) {
+                core.info("Merged head branch is already absent.");
+                return;
+              }
+              throw error;
+            }
+
+            if (current.protected || current.commit.sha !== pr.head.sha) {
+              core.info("Branch is protected or moved since merge; preserving it.");
+              return;
+            }
+
+            const openPulls = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: "open", per_page: 100,
+            });
+            const stillReferenced = openPulls.some((item) =>
+              item.head.ref === pr.head.ref &&
+              item.head.repo?.full_name === fullName
+            );
+            if (stillReferenced) {
+              core.info("Another open PR still uses this branch; preserving it.");
+              return;
+            }
+
+            await github.rest.git.deleteRef({
+              owner, repo, ref: `heads/${pr.head.ref}`,
+            });
+            core.notice(`Deleted merged branch ${pr.head.ref} at exact SHA ${pr.head.sha}.`);
