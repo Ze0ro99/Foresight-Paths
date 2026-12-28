@@ -6,15 +6,14 @@ import {
   evaluateSystemTelemetryAndProposals,
 } from '@/lib/governance-engine.mjs';
 import { getPiGatewayReadiness } from '@/lib/pi-readiness.mjs';
+import { getVerifiedPiCookieSession, isSameOriginRequest } from '@/lib/pi-cookie-session';
 import {
-  extractBearerToken,
   fetchLiveHorizonBaseFee,
   fetchLiveHorizonLedgers,
   getV1RuntimeStore,
   hashAdminPasscode,
   supabaseServiceRest,
   verifyAdminPasscode,
-  verifyPiBearerIdentity,
 } from '@/lib/server-v1-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -100,7 +99,7 @@ export async function GET(req: NextRequest) {
       adminAuthStatus: getAdminAuthStatus(),
       proposals: mergedProposals,
       tracks: {
-        pioneer_vote: 'Verified Pi Bearer (/v2/me) one-vote-per-UID enforcement',
+        pioneer_vote: 'Verified HttpOnly host-cookie session and one-vote-per-UID enforcement',
         team_urgent: 'Server-credential gated Team Console urgent/staged rollout track',
       },
     },
@@ -256,14 +255,17 @@ export async function POST(req: NextRequest) {
     if (body.direction !== 'for' && body.direction !== 'against') {
       return NextResponse.json({ error: 'direction must be "for" or "against".' }, { status: 400 });
     }
-    const token = extractBearerToken(req.headers.get('authorization'));
-    const user = await verifyPiBearerIdentity(token);
-    if (!user) {
+    if (!isSameOriginRequest(req)) {
+      return NextResponse.json({ error: 'Same-origin requests are required.' }, { status: 403 });
+    }
+    const auth = await getVerifiedPiCookieSession(req);
+    if (!auth.ok) {
       return NextResponse.json(
-        { error: 'Verified Pi Bearer token (/v2/me) is required to cast a Sybil-resistant governance vote.' },
-        { status: 401 }
+        { error: auth.status === 503 ? 'Pi session verification is temporarily unavailable.' : 'A verified Pi host session is required to cast a governance vote.' },
+        { status: auth.status }
       );
     }
+    const user = { uid: auth.session.uid };
 
     let voters = store.governanceVotes.get(body.proposalId);
     if (!voters) {

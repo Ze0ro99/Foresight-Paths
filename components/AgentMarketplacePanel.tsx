@@ -162,14 +162,12 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
   const ar = locale === 'ar';
   const {
     user,
-    accessToken,
     sdkReady,
     sdkError,
     busy: globalBusy,
     signInWithPiBrowser,
   } = usePiSession();
 
-  const token = accessToken || '';
   const username = user?.username || '';
   const [templates, setTemplates] = useState<Template[]>([]);
   const [agents, setAgents] = useState<OwnedAgent[]>([]);
@@ -210,10 +208,11 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
     [agents, eligibleTemplates]
   );
 
-  const call = useCallback(async (tok: string, action: string, payload: Record<string, unknown> = {}) => {
+  const call = useCallback(async (action: string, payload: Record<string, unknown> = {}) => {
     const response = await fetch('/api/agents/workbench', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ...payload }),
     });
     const data = await response.json().catch(() => ({}));
@@ -224,15 +223,15 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
   }, []);
 
   const refresh = useCallback(
-    async (tok = token) => {
-      if (!tok) return;
+    async () => {
+      if (!user) return;
       setBusy('refresh');
       setError('');
       try {
         const [boot, market, mine] = await Promise.all([
-          call(tok, 'bootstrap'),
-          call(tok, 'marketplace_browse'),
-          call(tok, 'marketplace_my_listings'),
+          call('bootstrap'),
+          call('marketplace_browse'),
+          call('marketplace_my_listings'),
         ]);
         setTemplates(boot.templates || []);
         setAgents(boot.agents || []);
@@ -247,17 +246,17 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
         setBusy('');
       }
     },
-    [call, token]
+    [call, user]
   );
 
-  // Auto-load marketplace whenever global Pi session already holds accessToken
+  // Auto-load private marketplace data after the shared host session is verified.
   useEffect(() => {
-    if (!token) return;
+    if (!user) return;
     const timer = window.setTimeout(() => {
-      void refresh(token);
+      void refresh();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [token, refresh]);
+  }, [user, refresh]);
 
   async function signIn() {
     setBusy('auth');
@@ -274,12 +273,12 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
 
   async function createAgent(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return;
+    if (!user) return;
     setBusy('create');
     setError('');
     setNotice('');
     try {
-      const result = await call(token, 'create_agent', {
+      const result = await call('create_agent', {
         templateKey,
         name: agentName,
         mission,
@@ -288,7 +287,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
       setAgentName('');
       setMission('');
       setAgentId(result.agent.id);
-      await refresh(token);
+      await refresh();
       setNotice(
         ar
           ? 'تم حفظ الوكيل الخاص. يمكنك نشر بطاقة قدرات دون كشف المهمة.'
@@ -303,7 +302,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token || !agentId) return;
+    if (!user || !agentId) return;
     const priceStroops = parsePiToStroops(price);
     if (priceStroops === null) {
       setError(t('emptyPrice', ar));
@@ -319,7 +318,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
     setError('');
     setNotice('');
     try {
-      await call(token, 'marketplace_publish', {
+      await call('marketplace_publish', {
         agentId,
         title: publicTitle,
         summary: publicSummary,
@@ -329,7 +328,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
         license,
         capabilityManifest: manifest,
       });
-      await refresh(token);
+      await refresh();
       setNotice(
         ar
           ? 'تم نشر بطاقة عامة بإصدار جديد. لم تُنقل الشيفرة أو المهمة الخاصة.'
@@ -343,12 +342,12 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
   }
 
   async function previewRent(listing: Listing) {
-    if (!token) return;
+    if (!user) return;
     setBusy('rent:' + listing.id);
     setError('');
     setNotice('');
     try {
-      const result = await call(token, 'marketplace_rent_preview', {
+      const result = await call('marketplace_rent_preview', {
         listingId: listing.id,
         idempotencyKey: crypto.randomUUID(),
       });
@@ -386,7 +385,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
         <button
           type="button"
           onClick={() => void refresh()}
-          disabled={!token || Boolean(busy)}
+          disabled={!user || Boolean(busy)}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -441,7 +440,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                     setTemplateKey(event.target.value);
                     setCategory(CATEGORY_BY_TEMPLATE[event.target.value] || 'research');
                   }}
-                  disabled={!token || Boolean(busy)}
+                  disabled={!user || Boolean(busy)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 >
                   {eligibleTemplates.map((item) => (
@@ -462,7 +461,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   maxLength={80}
                   value={agentName}
                   onChange={(event) => setAgentName(event.target.value)}
-                  disabled={!token || Boolean(busy)}
+                  disabled={!user || Boolean(busy)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 />
               </div>
@@ -475,14 +474,14 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   rows={3}
                   value={mission}
                   onChange={(event) => setMission(event.target.value)}
-                  disabled={!token || Boolean(busy)}
+                  disabled={!user || Boolean(busy)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 />
               </div>
               <p className="text-[11px] leading-5 text-slate-500 dark:text-slate-400">{t('protected', ar)}</p>
               <button
                 type="submit"
-                disabled={!token || Boolean(busy) || !eligibleTemplates.some((item) => item.template_key === templateKey)}
+                disabled={!user || Boolean(busy) || !eligibleTemplates.some((item) => item.template_key === templateKey)}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" />
@@ -502,7 +501,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                 <select
                   value={agentId}
                   onChange={(event) => setAgentId(event.target.value)}
-                  disabled={!token || Boolean(busy) || eligibleAgents.length === 0}
+                  disabled={!user || Boolean(busy) || eligibleAgents.length === 0}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 >
                   {eligibleAgents.map((item) => (
@@ -523,7 +522,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   required
                   minLength={3}
                   maxLength={80}
-                  disabled={!token || !agentId || Boolean(busy)}
+                  disabled={!user || !agentId || Boolean(busy)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 />
               </div>
@@ -536,7 +535,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   minLength={20}
                   maxLength={600}
                   rows={3}
-                  disabled={!token || !agentId || Boolean(busy)}
+                  disabled={!user || !agentId || Boolean(busy)}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                 />
               </div>
@@ -546,7 +545,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   <select
                     value={category}
                     onChange={(event) => setCategory(event.target.value)}
-                    disabled={!token || Boolean(busy)}
+                    disabled={!user || Boolean(busy)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                   >
                     {Object.entries(CATEGORY).map(([key, label]) => (
@@ -562,7 +561,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                     inputMode="decimal"
                     value={price}
                     onChange={(event) => setPrice(event.target.value)}
-                    disabled={!token || Boolean(busy)}
+                    disabled={!user || Boolean(busy)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                   />
                 </div>
@@ -573,7 +572,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   <select
                     value={period}
                     onChange={(event) => setPeriod(event.target.value)}
-                    disabled={!token || Boolean(busy)}
+                    disabled={!user || Boolean(busy)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                   >
                     <option value="per_run">{ar ? 'لكل تشغيل' : 'Per run'}</option>
@@ -586,7 +585,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   <select
                     value={license}
                     onChange={(event) => setLicense(event.target.value)}
-                    disabled={!token || Boolean(busy)}
+                    disabled={!user || Boolean(busy)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
                   >
                     <option value="rental_access_only">{ar ? 'استخدام مؤجر' : 'Rental access only'}</option>
@@ -601,7 +600,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
               </p>
               <button
                 type="submit"
-                disabled={!token || Boolean(busy) || !agentId || parsePiToStroops(price) === null}
+                disabled={!user || Boolean(busy) || !agentId || parsePiToStroops(price) === null}
                 className="w-full rounded-lg bg-violet-600 px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-40"
               >
                 {busy === 'publish' ? (ar ? 'جارٍ النشر...' : 'Publishing...') : t('publish', ar)}
@@ -652,7 +651,7 @@ export default function AgentMarketplacePanel({ locale }: { locale: AppLocale })
                   <button
                     type="button"
                     onClick={() => void previewRent(item)}
-                    disabled={!token || Boolean(busy) || item.status !== 'published'}
+                    disabled={!user || Boolean(busy) || item.status !== 'published'}
                     className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-semibold text-emerald-800 disabled:opacity-40 dark:border-emerald-300/25 dark:text-emerald-100"
                   >
                     {busy === 'rent:' + item.id ? t('loading', ar) : t('rent', ar)}

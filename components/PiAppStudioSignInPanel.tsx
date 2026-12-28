@@ -1,17 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { initializePiSdk } from '@/lib/pi-sdk-client';
 import { usePiSession } from './PiSessionProvider';
 
-type ServerIdentity = { uid: string; username: string };
+type ServerIdentity = { uid?: string; username: string };
 
 export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
   const ar = locale === 'ar';
   const {
     user: globalUser,
     sdkReady,
-    setAuthenticatedSession,
+    signInWithPiBrowser,
     signOutAll,
   } = usePiSession();
   const [busy, setBusy] = useState(false);
@@ -42,7 +41,7 @@ export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
   }, [loadSession]);
 
   const signIn = async () => {
-    if (!window.Pi || !sdkReady) {
+    if (!sdkReady) {
       setMessage(ar ? 'افتح التطبيق داخل Pi Browser أولًا.' : 'Open the app inside Pi Browser first.');
       return;
     }
@@ -50,26 +49,9 @@ export default function PiAppStudioSignInPanel({ locale }: { locale: string }) {
     setMessage('');
     setIncompletePaymentFound(false);
     try {
-      const auth = await window.Pi.authenticate(
-        ['username'],
-        () => setIncompletePaymentFound(true),
-      );
-      const response = await fetch('/api/pi/auth', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken: auth.accessToken }),
-      });
-      const payload = await response.json();
-      if (!response.ok || payload.authenticated !== true || !payload.user?.uid || !payload.user?.username) {
-        throw new Error(payload.error || 'App Studio could not verify this Pi account.');
-      }
-      setLocalUser(payload.user);
-      setAuthenticatedSession({
-        user: payload.user,
-        accessToken: auth.accessToken,
-        authMethod: 'appstudio',
-      });
+      const signedInUser = await signInWithPiBrowser(() => setIncompletePaymentFound(true));
+      if (!signedInUser) throw new Error(ar ? 'تعذر إنشاء جلسة Pi خادمية موثوقة.' : 'A verified Pi host session could not be established.');
+      setLocalUser({ uid: signedInUser.uid, username: signedInUser.username });
       setMessage(ar
         ? 'تحققت هوية Pi وأُنشئت جلسة موحدة لجميع خدمات التطبيق.'
         : 'Pi identity verified and unified across the entire app.');

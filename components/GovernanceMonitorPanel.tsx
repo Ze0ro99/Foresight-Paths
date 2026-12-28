@@ -14,7 +14,7 @@ import {
   KeyRound,
 } from 'lucide-react';
 import { AppLocale } from '@/lib/types';
-import { initializePiSdk } from '@/lib/pi-sdk-client';
+import { usePiSession } from './PiSessionProvider';
 
 interface GovernanceItem {
   id: string;
@@ -447,6 +447,7 @@ const GOV_COPY: Record<
 
 export default function GovernanceMonitorPanel({ locale }: { locale: AppLocale }) {
   const copy = GOV_COPY[locale];
+  const { isAuthenticated, signInWithPiBrowser } = usePiSession();
   const [data, setData] = useState<GovernanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
@@ -589,19 +590,18 @@ export default function GovernanceMonitorPanel({ locale }: { locale: AppLocale }
 
   const handlePioneerVote = async (proposalId: string, direction: 'for' | 'against') => {
     setStatusMessage('');
-    if (typeof window === 'undefined' || !window.Pi) {
-      setStatusMessage(copy.authNeededNote);
-      return;
-    }
     try {
-      await initializePiSdk();
-      const auth = await window.Pi.authenticate(['username'], () => undefined);
+      if (!isAuthenticated) {
+        const signedIn = await signInWithPiBrowser();
+        if (!signedIn) {
+          setStatusMessage(copy.authNeededNote);
+          return;
+        }
+      }
       const res = await fetch('/api/governance', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${auth.accessToken}`,
-        },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'pioneer_vote', proposalId, direction }),
       });
       const result = await res.json();

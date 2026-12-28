@@ -213,7 +213,6 @@ export default function PiSandboxPaymentPanel({ locale }: { locale: string }) {
       setIdentity(payload.user);
       setAuthenticatedSession({
         user: payload.user,
-        accessToken: auth.accessToken,
         authMethod: 'appstudio',
       });
       authenticatedRef.current = true;
